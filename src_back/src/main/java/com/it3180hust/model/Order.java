@@ -149,11 +149,11 @@ public class Order {
         this.shippingAddress = shippingAddress;
     }
 
-    public PaymentDetails getPaymenDetails() {
+    public PaymentDetails getPaymentDetails() {
         return paymenDetails;
     }
 
-    public void setPaymenDetails(PaymentDetails paymenDetails) {
+    public void setPaymentDetails(PaymentDetails paymenDetails) {
         this.paymenDetails = paymenDetails;
     }
 

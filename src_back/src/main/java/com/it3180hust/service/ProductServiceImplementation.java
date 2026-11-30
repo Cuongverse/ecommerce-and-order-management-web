@@ -48,9 +48,9 @@ public class ProductServiceImplementation implements ProductService{
             Category secondLevelCategory = new Category();
             secondLevelCategory.setName(req.getSecondLevelCategory());
             secondLevelCategory.setLevel(2);
+            secondLevelCategory.setParentCategory(topLevel);
             secondLevel = categoryRepository.save(secondLevelCategory);
         }
-        secondLevel.setParentCategory(topLevel);
 
         Category thirdLevel = categoryRepository.
             findByNameAndParent(req.getThirdLevelCategory(), secondLevel.getName());
@@ -58,9 +58,9 @@ public class ProductServiceImplementation implements ProductService{
             Category thirdLevelCategory = new Category();
             thirdLevelCategory.setName(req.getThirdLevelCategory());
             thirdLevelCategory.setLevel(3);
+            thirdLevelCategory.setParentCategory(secondLevel);
             thirdLevel = categoryRepository.save(thirdLevelCategory);
         }
-        thirdLevel.setParentCategory(secondLevel);
         
         Product product = new Product();
         product.setTitle(req.getTitle());

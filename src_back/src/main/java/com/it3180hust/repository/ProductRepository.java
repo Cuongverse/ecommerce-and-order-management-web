@@ -34,4 +34,6 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
           OR LOWER(p.category.name) LIKE LOWER(CONCAT('%', :keyword, '%')))
         """)
   public List<Product> findProductByKeyword(@Param("keyword") String keyword);
+
+  public boolean existsByTitleIgnoreCase(String title);
 }

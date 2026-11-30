@@ -27,4 +27,6 @@ public interface OrderService {
     public List<Order> getAllOrders();
 
     public void deleteOrder(Long OrderId) throws OrderException;
+
+    public Order completeVnpayPayment(Long orderId, String transactionNo) throws OrderException;
 }

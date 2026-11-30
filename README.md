@@ -54,9 +54,7 @@ Hệ thống được thiết kế theo mô hình kiểm soát truy cập dựa 
 
 * **Kiến trúc:** RESTful API Client-Server Architecture.
 * **Frontend:** 
-  * Client Storefront & Admin Portal: React.js / Next.js, Tailwind CSS.
-  * Thư viện giao diện quản trị: Ant Design / Shadcn UI.
-  * Quản trị State: Redux Toolkit hoặc Zustand.
+  * Client Storefront & Admin Portal: Vanilla HTML5, CSS3, JavaScript (ES6+, Fetch API)
 * **Backend:** 
   * Runtime/Framework: Spring Boot.
   * Xác thực & Phân quyền: JSON Web Token (JWT) + RBAC Middleware.
@@ -64,7 +62,6 @@ Hệ thống được thiết kế theo mô hình kiểm soát truy cập dựa 
   * Hệ quản trị CSDL quan hệ: MySQL.
 * **Tích hợp bên ngoài (Integrations):**
   * Cổng thanh toán: VNPay Sandbox API.
-  * Lưu trữ tài nguyên ảnh: Cloudinary API / AWS S3.
   * Nền tảng đóng gói cục bộ: Docker & Docker Compose.
 
 ---

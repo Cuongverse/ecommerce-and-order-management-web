@@ -1,5 +1,6 @@
 package com.it3180hust.exception;
 
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -57,5 +58,12 @@ public class GlobalExceptionHandler {
         String erorMsg = e.getBindingResult().getAllErrors().get(0).getDefaultMessage();
         response.setMessage(erorMsg);
         return new ResponseEntity<>(response, HttpStatus.BAD_REQUEST);
+    }
+    
+    @ExceptionHandler (AccessDeniedException.class)
+    public ResponseEntity<AuthResponse> accessDeniedExceptionHandler(AccessDeniedException e){
+        AuthResponse response = new AuthResponse();
+        response.setMessage(e.getMessage());
+        return new ResponseEntity<>(response, HttpStatus.FORBIDDEN);
     }
 }
