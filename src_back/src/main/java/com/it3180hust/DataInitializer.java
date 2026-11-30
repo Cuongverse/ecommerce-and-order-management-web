@@ -379,12 +379,8 @@ public class DataInitializer implements CommandLineRunner {
                                             String imageUrl,
                                             int quantity) {
 
-        boolean exists = productRepository.findAll()
-                .stream()
-                .anyMatch(product -> product.getTitle().equalsIgnoreCase(title));
-
-        if (exists) {
-            return null;
+        if (productRepository.existsByTitleIgnoreCase(title)){
+                return null;
         }
 
         Product product = new Product();
@@ -478,14 +474,20 @@ public class DataInitializer implements CommandLineRunner {
 
     private List<Sku> buildSkus(Product product, int totalQuantity){
         List<Sku> skus = new ArrayList<>();
-        String basePrefix = product.getBrand() != null ? product.getBrand().toUpperCase().replaceAll("\\s+", "") : "ITEM";
         int tierQuantity = Math.max(1, totalQuantity / 4);
-        int salt = Math.abs((product.getTitle() != null ? product.getTitle() : "DEFAULT").hashCode() % 10000);
+
+        String titleSlug = (product.getTitle() != null ? product.getTitle() : "DEFAULT")
+                .toUpperCase()
+                .replaceAll("[^A-Z0-9]+", "-")
+                .replaceAll("(^-|-$)", "");
+        if (titleSlug.isEmpty()) {
+            titleSlug = "ITEM";
+        }
 
         // Tier 1: 200.000 VND
         Sku sku1 = new Sku();
         sku1.setProduct(product);
-        sku1.setSkuCode(basePrefix + "-" + salt + "-200K");
+        sku1.setSkuCode(titleSlug + "-200K");
         sku1.setTierName("200.000 VND");
         sku1.setPrice(500000);
         sku1.setDiscountedPrice(480000);
@@ -495,7 +497,7 @@ public class DataInitializer implements CommandLineRunner {
         // Tier 2: 500.000 VND
         Sku sku2 = new Sku();
         sku2.setProduct(product);
-        sku2.setSkuCode(basePrefix + "-" + salt + "-500K");
+        sku2.setSkuCode(titleSlug + "-500K");
         sku2.setTierName("500.000 VND");
         sku2.setPrice(1250000);
         sku2.setDiscountedPrice(1200000);
@@ -505,7 +507,7 @@ public class DataInitializer implements CommandLineRunner {
         // Tier 3: 1.000.000 VND
         Sku sku3 = new Sku();
         sku3.setProduct(product);
-        sku3.setSkuCode(basePrefix + "-" + salt + "-1M");
+        sku3.setSkuCode(titleSlug + "-1M");
         sku3.setTierName("1.000.000 VND");
         sku3.setPrice(2500000);
         sku3.setDiscountedPrice(2400000);

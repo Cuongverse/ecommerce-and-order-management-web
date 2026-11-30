@@ -27,7 +27,8 @@ public class CartItemServiceImplementation implements CartItemService {
 
     @Override
     public CartItem createCartItem(CartItem cartItems) {
-        cartItems.setQuantity(1);
+        int quantity = cartItems.getQuantity() > 0 ? cartItems.getQuantity() : 1;
+        cartItems.setQuantity(quantity);
         cartItems.setPrice(cartItems.getProduct().getPrice()*cartItems.getQuantity());
         cartItems.setDiscountedPrice(cartItems.getProduct().getDiscountedPrice()*cartItems.getQuantity());
 

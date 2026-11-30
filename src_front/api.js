@@ -24,7 +24,6 @@ const Auth = {
     getToken()  { return localStorage.getItem(TOKEN_KEY); },
     setToken(t) { localStorage.setItem(TOKEN_KEY, t); },
     clear()     { localStorage.removeItem(TOKEN_KEY); },
-    isLoggedIn() { return MOCK_MODE || !!localStorage.getItem(TOKEN_KEY); },
 
     // the token contains the user's email; read it without asking the backend
     emailFromToken() {
@@ -104,11 +103,11 @@ function renderAuthNav() {
 
     // the cart icon opens the cart page
     const cartBtn = document.querySelector('.icon-btn[aria-label="Cart"]');
-    if (cartBtn) cartBtn.addEventListener("click", () => { location.href = ROOT + "cart.html"; });
+    if (cartBtn) cartBtn.addEventListener("click", () => { location.href = ROOT + "Cart.html"; });
 
     // only admins see the Admin link
     if (!Auth.isAdmin()) {
-        document.querySelectorAll('nav a[href$="admin.html"]').forEach(a => {
+        document.querySelectorAll('nav a[href$="Admin.html"]').forEach(a => {
             const li = a.closest("li");
             if (li) li.style.display = "none";
         });
@@ -123,7 +122,7 @@ function renderAuthNav() {
     document.head.appendChild(style);
 
     if (!Auth.isLoggedIn()) {
-        avatar.addEventListener("click", () => { location.href = ROOT + "auth.html"; });
+        avatar.addEventListener("click", () => { location.href = ROOT + "Auth.html"; });
         return;
     }
 

@@ -59,6 +59,7 @@ public class CartServiceImplementation implements CartService {
             cartItem.setProduct(product);
             cartItem.setCart(cart);
             cartItem.setUserId(userId);
+            cartItem.setQuantity(req.getQuantity());
 
             int price = req.getQuantity()*product.getDiscountedPrice();
             cartItem.setPrice(price);

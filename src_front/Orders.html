@@ -18,7 +18,7 @@
     <div class="container">
         <div class="navbar">
             <div class="logo">
-                <a href="site.html"><img src="header_images/logo.jpeg" width="250px" alt="GiftCards"></a>
+                <a href="site.html"><img src="header_images/logo.png" width="250px" alt="GiftCards"></a>
             </div>
             <nav>
                 <ul>
@@ -190,7 +190,7 @@ async function selectOrder(id) {
         if (selected !== id) return;                      // the user already clicked another order
 
         const a = o.shippingAddress || {};
-        const pay = o.paymenDetails || {};                // (sic) that is how the backend spells it
+        const pay = o.paymentDetails || o.paymenDetails || {};                // (sic) that is how the backend spells it
         const original = o.totalPrice || 0;
         const total = orderTotal(o);
 

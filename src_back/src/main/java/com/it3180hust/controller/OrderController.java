@@ -4,6 +4,7 @@ import java.util.List;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -52,9 +53,21 @@ public class OrderController {
     }
 
     @GetMapping("/{orderId}")
-    public ResponseEntity<Order> findOrderById(@PathVariable Long orderId) throws UserException, OrderException{
+    public ResponseEntity<Order> findOrderById(@PathVariable Long orderId,
+                                                @RequestHeader("Authorization") String jwt) 
+                                                throws UserException, OrderException, AccessDeniedException{
         Order order = orderService.findOrderById(orderId);
+        User user = userService.findUserProfileByJwt(jwt);
 
-        return new ResponseEntity<>(order, HttpStatus.ACCEPTED);
+        boolean isOwner = order.getUser() != null && order.getUser().getId().equals(user.getId());
+        // cho "ROLE_ADMIN".equals thay vì ...equals("ROLE_ADMIN") vì có thể user.getRole() 
+        // trả về null và bị crash
+        boolean isAdmin = "ROLE_ADMIN".equals(user.getRole());
+
+        if (!isOwner && !isAdmin){
+            throw new AccessDeniedException("You do not have permission to view this order.");
+        }
+
+        return new ResponseEntity<>(order, HttpStatus.OK);
     }
 }

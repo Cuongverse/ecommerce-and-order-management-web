@@ -3,6 +3,7 @@ package com.it3180hust.service;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -63,27 +64,37 @@ public class OrderServiceImplementation implements OrderService {
         userRepository.save(user);
 
         Cart cart = cartService.findUserCart(user.getId());
+        if (cart == null || cart.getCartItems() == null || cart.getCartItems().isEmpty()){
+            throw new OrderException("Your cart is empty");
+        }
+
         List<OrderItem> orderItems = new ArrayList<>();
-        Map<Product, Integer> requestedQuantities = new IdentityHashMap<>();
+        Map<Object, Product> productsByKey = new LinkedHashMap<>();
+        Map<Object, Integer> requestedQuantities = new LinkedHashMap<>();
 
         for (CartItem item : cart.getCartItems()) {
             Product product = item.getProduct();
             if (product == null || item.getQuantity() <= 0) {
                 throw new OrderException("Cart contains an invalid product quantity.");
             }
-            requestedQuantities.merge(product, item.getQuantity(), Math::addExact);
+            Object key = product.getId() != null
+                    ? product.getId()
+                    : "REF-" + System.identityHashCode(product);
+            productsByKey.putIfAbsent(key, product);
+            requestedQuantities.merge(key, item.getQuantity(), Math::addExact);
         }
 
-        for (Map.Entry<Product, Integer> entry : requestedQuantities.entrySet()) {
-            Product product = entry.getKey();
+        for (Map.Entry<Object, Integer> entry : requestedQuantities.entrySet()) {
+            Product product = productsByKey.get(entry.getKey());
             int availableQuantity = getAvailableQuantity(product);
             if (availableQuantity < entry.getValue()) {
-                throw new OrderException("Product " + product.getTitle() + " is out of stock (available: " + availableQuantity + ")");
+                throw new OrderException("Product " + product.getTitle()
+                        + " is out of stock (available: " + availableQuantity + ")");
             }
         }
 
-        for (Map.Entry<Product, Integer> entry : requestedQuantities.entrySet()) {
-            Product product = entry.getKey();
+        for (Map.Entry<Object, Integer> entry : requestedQuantities.entrySet()) {
+            Product product = productsByKey.get(entry.getKey());
             product.setReservedQuantity(product.getReservedQuantity() + entry.getValue());
             product.setQuantity(product.getPhysicalQuantity() - product.getReservedQuantity());
             productRepository.save(product);
@@ -113,10 +124,10 @@ public class OrderServiceImplementation implements OrderService {
         createdOrder.setShippingAddress(address);
         createdOrder.setOrderDate(LocalDateTime.now());
         createdOrder.setOrderStatus("PENDING");
-        if (createdOrder.getPaymenDetails() == null) {
-            createdOrder.setPaymenDetails(new PaymentDetails());
+        if (createdOrder.getPaymentDetails() == null) {
+            createdOrder.setPaymentDetails(new PaymentDetails());
         }
-        createdOrder.getPaymenDetails().setStatus("PENDING");
+        createdOrder.getPaymentDetails().setStatus("PENDING");
         createdOrder.setCreatedAt(LocalDateTime.now());
 
         Order savedOrder = orderRepository.save(createdOrder);
@@ -155,10 +166,10 @@ public class OrderServiceImplementation implements OrderService {
     public Order placedOrder(long orderId) throws OrderException {
         Order order = findOrderById(orderId);
         order.setOrderStatus("PLACED");
-        if (order.getPaymenDetails() == null) {
-            order.setPaymenDetails(new PaymentDetails());
+        if (order.getPaymentDetails() == null) {
+            order.setPaymentDetails(new PaymentDetails());
         }
-        order.getPaymenDetails().setStatus("COMPLETED");
+        order.getPaymentDetails().setStatus("COMPLETED");
         return orderRepository.save(order);
     }
 
@@ -205,7 +216,14 @@ public class OrderServiceImplementation implements OrderService {
     @Override
     public Order deliveredOrder(Long orderId) throws OrderException {
         Order order = findOrderById(orderId);
+        if ("DELIVERED".equalsIgnoreCase(order.getOrderStatus())) {
+            return order;
+        }
+        if (!"SHIPPED".equalsIgnoreCase(order.getOrderStatus())) {
+            throw new OrderException("Only shipped orders can be marked as delivered.");
+        }
         order.setOrderStatus("DELIVERED");
+        order.setDeliveryDate(LocalDateTime.now());
         return orderRepository.save(order);
     }
 
@@ -284,5 +302,21 @@ public class OrderServiceImplementation implements OrderService {
             product.setQuantity(product.getPhysicalQuantity() - product.getReservedQuantity());
             productRepository.save(product);
         }
+    }
+
+    @Override 
+    public Order completeVnpayPayment(Long orderId, String transactionNo) throws OrderException {
+        Order order = findOrderById(orderId);
+        if (!"PENDING".equalsIgnoreCase(order.getOrderStatus())) {
+            throw new OrderException("Order is not pending.");
+        }
+        if (order.getPaymentDetails() == null) {
+            order.setPaymentDetails(new PaymentDetails());
+        }
+        order.getPaymentDetails().setPaymentMethod("VNPAY");
+        order.getPaymentDetails().setStatus("COMPLETED");
+        order.getPaymentDetails().setPaymentId(transactionNo);
+        order.setOrderStatus("CONFIRMED");
+        return orderRepository.save(order);
     }
 }
