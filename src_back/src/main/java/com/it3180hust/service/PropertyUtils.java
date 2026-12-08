@@ -31,6 +31,7 @@ public class PropertyUtils {
         emptyNames.add("reviews");
         emptyNames.add("ratings");
         emptyNames.add("createdAt");
+        emptyNames.add("skus");
 
         // String[0] because it allocate an array of the exact required size 
         // from a Collection.toArray()
