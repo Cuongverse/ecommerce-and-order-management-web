@@ -810,3 +810,5 @@ body{
     .footer-col p{ margin: 0 auto; }
     .socials{ justify-content: center; }
 }
+/* header logo: logo.png is a square black line icon, so size it and make it white for the dark header */
+.logo img{ height: 140px; width: auto; display: block; margin-left: 40px; filter: invert(1); }  /* size + position of the header logo */

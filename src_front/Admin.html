@@ -19,7 +19,7 @@
     <div class="container">
         <div class="navbar">
             <div class="logo">
-                <a href="site.html"><img src="header_images/logo.png" width="250px" alt="GiftCards"></a>
+                <a href="site.html"><img src="header_images/logo.png" alt="GiftCards"></a>
             </div>
             <nav>
                 <ul>
@@ -75,17 +75,33 @@
 
     <div id="ad-app" hidden>
         <div class="ad-tabs">
-            <button type="button" class="ad-tab active" data-tab="orders">Orders</button>
+            <button type="button" class="ad-tab active" data-tab="dashboard">Dashboard</button>
+            <button type="button" class="ad-tab" data-tab="orders">Orders</button>
             <button type="button" class="ad-tab" data-tab="products">Products</button>
         </div>
         <p class="ct-error" id="ad-msg" role="alert"></p>
 
+        <!-- ===== dashboard tab ===== -->
+        <section class="ad-panel" id="panel-dashboard">
+            <div class="ad-kpis" id="ad-kpis"></div>
+            <div class="ad-dash-grid">
+                <div class="ct-card">
+                    <h3>Top 5 best sellers</h3>
+                    <div id="ad-top"></div>
+                </div>
+                <div class="ct-card">
+                    <h3>Revenue by month</h3>
+                    <div id="ad-revenue"></div>
+                </div>
+            </div>
+        </section>
+
         <!-- ===== orders tab ===== -->
-        <section class="ct-card ad-panel" id="panel-orders">
+        <section class="ct-card ad-panel" id="panel-orders" hidden>
             <div class="ad-toolbar"><div class="ad-chips" id="ad-chips"></div></div>
             <div class="ad-table-wrap">
                 <table class="ad-table">
-                    <thead><tr><th>Order</th><th>Customer</th><th>Date</th><th>Items</th><th>Total</th><th>Status</th><th>Actions</th></tr></thead>
+                    <thead><tr><th>Order</th><th>Customer</th><th>Date</th><th>Items</th><th>Total</th><th>Payment</th><th>Status</th><th>Actions</th></tr></thead>
                     <tbody id="ad-orders"></tbody>
                 </table>
             </div>
@@ -115,6 +131,7 @@
         <label class="full">Description <textarea name="description"></textarea></label>
         <label class="full">Image (file name in product_images/, or a full link) <input name="imageUrl" placeholder="testing.png" required></label>
         <label>Brand <input name="brand"></label>
+        <label>Color <input name="color"></label>
         <label>Price <input name="price" type="number" min="0" step="1" required></label>
         <label>Price after discount <input name="discountedPrice" type="number" min="0" step="1"></label>
         <label>Discount % <input name="discountedPercent" type="number" min="0" max="100" step="1"></label>
@@ -193,6 +210,94 @@ function handleError(err) {
     }
 }
 
+/* ---------- payment info (order.paymentDetails) ---------- */
+const PAY_STATUS = { COMPLETED: 'Paid', PENDING: 'Pending', FAILED: 'Failed' };
+function payBadge(o) {
+    const d = o.paymentDetails || {};
+    const method = String(d.paymentMethod || '').toUpperCase();
+    const status = String(d.status || '').toUpperCase();
+    if (!method && !status) return '<span class="ad-hint">—</span>';
+    const cls = status === 'COMPLETED' ? 'paid' : status === 'FAILED' ? 'failed' : 'pending';
+    return `<b>${esc(method || 'COD')}</b><small><span class="ad-pay ${cls}">${esc(PAY_STATUS[status] || status || 'Pending')}</span></small>`;
+}
+
+/* =====================================================
+   DASHBOARD TAB
+   GET /api/admin/analytics/summary          { totalRevenue, successfulOrders, cancelledOrders, totalCustomers }
+   GET /api/admin/analytics/top-selling      [{ productId, productTitle, quantitySold }]
+   GET /api/admin/analytics/revenue-by-month [{ month, revenue }]
+   ===================================================== */
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const monthLabel = m => {
+    const text = String(m == null ? '' : m);
+    const ym = /^(\d{4})-(\d{1,2})$/.exec(text);          // backend sends "2026-03"
+    if (ym && ym[2] >= 1 && ym[2] <= 12) return MONTHS[ym[2] - 1] + ' ' + ym[1];
+    const n = Number(text);
+    return Number.isInteger(n) && n >= 1 && n <= 12 ? MONTHS[n - 1] : text;
+};
+let dashboardLoaded = false;
+
+async function loadDashboard() {
+    // each block fails on its own, so one broken endpoint does not blank the page
+    const [summary, top, revenue] = await Promise.allSettled([
+        apiFetch('/api/admin/analytics/summary'),
+        apiFetch('/api/admin/analytics/top-selling'),
+        apiFetch('/api/admin/analytics/revenue-by-month'),
+    ]);
+    const forbidden = [summary, top, revenue].find(r => r.status === 'rejected' && r.reason.status === 403);
+    if (forbidden) { handleError(forbidden.reason); return; }
+    dashboardLoaded = true;
+
+    const failed = r => `<p class="ct-error">${esc(r.reason.message)}</p>`;
+
+    if (summary.status === 'fulfilled') {
+        const s = summary.value || {};
+        const cards = [
+            ['Total revenue', money(s.totalRevenue || 0), 'gold'],
+            ['Successful orders', Number(s.successfulOrders || 0).toLocaleString('en-US'), 'green'],
+            ['Cancelled orders', Number(s.cancelledOrders || 0).toLocaleString('en-US'), 'red'],
+            ['Customers', Number(s.totalCustomers || 0).toLocaleString('en-US'), 'blue'],
+        ];
+        $('#ad-kpis').innerHTML = cards.map(([label, value, tone]) =>
+            `<div class="ct-card ad-kpi ${tone}"><span>${label}</span><strong>${value}</strong></div>`).join('');
+    } else {
+        $('#ad-kpis').innerHTML = failed(summary);
+    }
+
+    if (top.status === 'fulfilled') {
+        const list = Array.from(top.value || []).slice(0, 5);
+        const max = Math.max(1, ...list.map(i => Number(i.quantitySold) || 0));
+        $('#ad-top').innerHTML = list.length ? list.map((i, n) => `
+            <div class="ad-top-row">
+                <span class="ad-rank">${n + 1}</span>
+                <div class="ad-top-main">
+                    <b>${esc(i.productTitle || ('Product #' + i.productId))}</b>
+                    <div class="ad-bar"><i style="width:${Math.round((Number(i.quantitySold) || 0) / max * 100)}%"></i></div>
+                </div>
+                <span class="ad-sold">${Number(i.quantitySold) || 0} sold</span>
+            </div>`).join('') : '<p class="ad-hint">No sales yet.</p>';
+    } else {
+        $('#ad-top').innerHTML = failed(top);
+    }
+
+    if (revenue.status === 'fulfilled') {
+        const rows = Array.from(revenue.value || []);
+        const max = Math.max(1, ...rows.map(r => Number(r.revenue) || 0));
+        $('#ad-revenue').innerHTML = rows.length ? `
+            <div class="ad-chart">${rows.map(r => `
+                <div class="ad-col" title="${esc(monthLabel(r.month))}: ${esc(money(r.revenue || 0))}">
+                    <div class="ad-col-bar"><i style="height:${Math.max(2, Math.round((Number(r.revenue) || 0) / max * 100))}%"></i></div>
+                    <span>${esc(monthLabel(r.month))}</span>
+                </div>`).join('')}</div>
+            <div class="ad-table-wrap"><table class="ad-table">
+                <thead><tr><th>Month</th><th>Revenue</th></tr></thead>
+                <tbody>${rows.map(r => `<tr><td>${esc(monthLabel(r.month))}</td><td class="ad-price">${money(r.revenue || 0)}</td></tr>`).join('')}</tbody>
+            </table></div>` : '<p class="ad-hint">No revenue data yet.</p>';
+    } else {
+        $('#ad-revenue').innerHTML = failed(revenue);
+    }
+}
+
 /* =====================================================
    ORDERS TAB
    GET    /api/admin/orders
@@ -243,13 +348,14 @@ function renderOrders() {
             <td>${esc(fmt(o.orderDate || o.createdAt))}</td>
             <td>${o.totalItem || (o.orderItems || []).length}</td>
             <td class="ad-price">${money(orderTotal(o))}</td>
+            <td>${payBadge(o)}</td>
             <td>${badge(o.orderStatus)}</td>
             <td><div class="ad-actions">
                 ${btn('confirm', 'Confirm', 'ok')}${btn('ship', 'Ship', 'ok')}${btn('deliver', 'Delivered', 'ok')}
                 ${btn('cancel', 'Cancel', 'danger')}${btn('delete', 'Delete', 'danger')}
             </div></td>
         </tr>`;
-    }).join('') : `<tr><td colspan="7" class="ad-hint">No orders here.</td></tr>`;
+    }).join('') : `<tr><td colspan="8" class="ad-hint">No orders here.</td></tr>`;
 }
 
 $('#ad-chips').addEventListener('click', e => {
@@ -290,6 +396,16 @@ async function loadProducts() {
     renderProducts();
 }
 
+// quantity < 10 -> low stock (yellow); 0 -> out of stock (red)
+const LOW_STOCK = 10;
+function stockBadge(q) {
+    const n = Number(q);
+    if (!Number.isFinite(n) || n >= LOW_STOCK) return '';
+    return n <= 0
+        ? ' <span class="ad-stock out">Out of stock</span>'
+        : ' <span class="ad-stock low">Low Stock</span>';
+}
+
 function renderProducts() {
     $('#ad-products').innerHTML = products.length ? products.map(p => `
         <tr>
@@ -297,7 +413,7 @@ function renderProducts() {
             <td><b>${esc(p.title)}</b><small>${esc(p.brand || '')}</small></td>
             <td>${esc((p.category && p.category.name) || '—')}</td>
             <td class="ad-price">${money(p.discountedPrice > 0 ? p.discountedPrice : p.price)}</td>
-            <td>${p.quantity}</td>
+            <td>${p.quantity}${stockBadge(p.quantity)}</td>
             <td><div class="ad-actions">
                 <button type="button" class="ad-btn ok" data-act="edit" data-id="${p.id}">Edit</button>
                 <button type="button" class="ad-btn danger" data-act="del" data-id="${p.id}">Delete</button>
@@ -458,9 +574,13 @@ $('#ad-products').addEventListener('click', async e => {
 /* ---------- tabs ---------- */
 document.querySelectorAll('.ad-tab').forEach(tab => tab.addEventListener('click', async () => {
     document.querySelectorAll('.ad-tab').forEach(t => t.classList.toggle('active', t === tab));
+    $('#panel-dashboard').hidden = tab.dataset.tab !== 'dashboard';
     $('#panel-orders').hidden = tab.dataset.tab !== 'orders';
     $('#panel-products').hidden = tab.dataset.tab !== 'products';
     say('');
+    if (tab.dataset.tab === 'dashboard' && !dashboardLoaded) {
+        try { await loadDashboard(); } catch (err) { handleError(err); }
+    }
     if (tab.dataset.tab === 'products' && !productsLoaded) {
         try { await loadProducts(); } catch (err) { handleError(err); }
     }
@@ -481,6 +601,7 @@ document.querySelectorAll('.ad-tab').forEach(tab => tab.addEventListener('click'
     }
     $('#ct-state').hidden = true;
     $('#ad-app').hidden = false;
+    loadDashboard().catch(handleError);
 })();
 </script>
 </body>
