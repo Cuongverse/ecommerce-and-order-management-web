@@ -293,48 +293,6 @@ document.querySelectorAll('.deal-card').forEach(card => {
         img: image ? image.getAttribute('src') : ''
     });
 
-    async function loadVoucherProducts() {
-        const voucherGrid = document.querySelector('.voucher-grid');
-        if (!voucherGrid) return;
-
-        try {
-            const page = await apiFetch('/api/products?pageNumber=0&pageSize=100');
-            const products = page && Array.isArray(page.content) ? page.content : [];
-            const categoryNames = {
-                'Food & Drink': ['Starbucks Voucher', 'KFC Voucher', 'Highlands Coffee Voucher'],
-                'Travel': ['Grab Voucher', 'Agoda Voucher', 'Traveloka Voucher'],
-                'Entertainment': ['CGV Cinema Voucher', 'Lotte Cinema Voucher', 'Karaoke Voucher']
-            };
-
-            voucherGrid.innerHTML = Object.entries(categoryNames).map(([categoryName, names]) => {
-                const items = names.map(name => products.find(product =>
-                    String(product.title).toLowerCase() === name.toLowerCase())).filter(Boolean);
-                return `
-                    <div class="voucher-panel">
-                        <div class="panel-head">
-                            <h3>${esc(categoryName)}</h3>
-                            <a href="#featured" class="view-more">View more</a>
-                        </div>
-                        ${items.map(product => `
-                            <a href="products/products.html?id=${encodeURIComponent(product.id)}&name=${encodeURIComponent(product.title)}"
-                               class="voucher-item" style="text-decoration:none;color:inherit">
-                                <img src="${esc(imageFromBackend(product.imageUrl))}" alt="${esc(product.title)}"
-                                     onerror="this.onerror=null;this.src='product_images/testing.png'">
-                                <div class="info">
-                                    <h4>${esc(product.title)}</h4>
-                                    <p class="price">${esc(money(product.discountedPrice > 0 ? product.discountedPrice : product.price))}</p>
-                                    <p class="stars">★★★★★</p>
-                                </div>
-                            </a>
-                        `).join('')}
-                    </div>
-                `;
-            }).join('');
-        } catch (error) {
-            console.warn('Could not load vouchers:', error.message);
-        }
-    }
-    loadVoucherProducts();
     if (card.tagName === 'A') {
         card.href = target;
     } else {
@@ -342,6 +300,75 @@ document.querySelectorAll('.deal-card').forEach(card => {
         card.addEventListener('click', () => { window.location.href = target; });
     }
 });
+
+/* ---------- voucher images ----------
+   Order tried: the product's own imageUrl (unless it is the shared placeholder),
+   then product_images/voucher/<brand>.png, then a generic icon, then testing.png. */
+const VOUCHER_ICON = { starbucks: 'coffee', highlands: 'coffee', kfc: 'food', grab: 'ride', agoda: 'hotel',
+                       traveloka: 'flight', cgv: 'cinema', lotte: 'cinema', karaoke: 'karaoke' };
+function voucherImages(product) {
+    const brand = String(product.brand || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    const own = product.imageUrl && !/voucher images/i.test(product.imageUrl) ? [imageFromBackend(product.imageUrl)] : [];
+    return [
+        ...own,
+        brand ? 'product_images/voucher/' + brand + '.svg' : null,
+        VOUCHER_ICON[brand] ? 'product_images/voucher/' + VOUCHER_ICON[brand] + '.svg' : null,
+        'product_images/testing.png'
+    ].filter(Boolean);
+}
+function nextVoucherImage(img) {
+    let rest = [];
+    try { rest = JSON.parse(img.dataset.fallbacks || '[]'); } catch { /* ignore */ }
+    if (!rest.length) { img.onerror = null; return; }
+    img.dataset.fallbacks = JSON.stringify(rest.slice(1));
+    img.src = rest[0];
+}
+
+(function initVouchers() {
+async function loadVoucherProducts() {
+    const voucherGrid = document.querySelector('.voucher-grid');
+    if (!voucherGrid) return;
+
+    try {
+        const page = await apiFetch('/api/products?pageNumber=0&pageSize=100');
+        const products = page && Array.isArray(page.content) ? page.content : [];
+        const categoryNames = {
+            'Food & Drink': ['Starbucks Voucher', 'KFC Voucher', 'Highlands Coffee Voucher'],
+            'Travel': ['Grab Voucher', 'Agoda Voucher', 'Traveloka Voucher'],
+            'Entertainment': ['CGV Cinema Voucher', 'Lotte Cinema Voucher', 'Karaoke Voucher']
+        };
+
+        voucherGrid.innerHTML = Object.entries(categoryNames).map(([categoryName, names]) => {
+            const items = names.map(name => products.find(product =>
+                String(product.title).toLowerCase() === name.toLowerCase())).filter(Boolean);
+            return `
+                <div class="voucher-panel">
+                    <div class="panel-head">
+                        <h3>${esc(categoryName)}</h3>
+                        <a href="#featured" class="view-more">View more</a>
+                    </div>
+                    ${items.map(product => `
+                        <a href="products/products.html?id=${encodeURIComponent(product.id)}&name=${encodeURIComponent(product.title)}"
+                           class="voucher-item" style="text-decoration:none;color:inherit">
+                            <img src="${esc(voucherImages(product)[0])}" alt="${esc(product.title)}"
+                                 data-fallbacks="${esc(JSON.stringify(voucherImages(product).slice(1)))}"
+                                 onerror="nextVoucherImage(this)">
+                            <div class="info">
+                                <h4>${esc(product.title)}</h4>
+                                <p class="price">${esc(money(product.discountedPrice > 0 ? product.discountedPrice : product.price))}</p>
+                                <p class="stars">★★★★★</p>
+                            </div>
+                        </a>
+                    `).join('')}
+                </div>
+            `;
+        }).join('');
+    } catch (error) {
+        console.warn('Could not load vouchers:', error.message);
+    }
+}
+loadVoucherProducts();
+})();
 
 /* ---------- other-services carousel ---------- */
 (function initServicesCarousel() {
