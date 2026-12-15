@@ -2,6 +2,7 @@ package com.it3180hust.controller;
 
 import java.util.List;
 
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -16,6 +17,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.it3180hust.exception.ProductException;
 import com.it3180hust.model.Product;
 import com.it3180hust.request.CreateProductRequest;
+import com.it3180hust.request.UpdateProductRequest;
 import com.it3180hust.response.ApiResponse;
 import com.it3180hust.service.ProductService;
 
@@ -39,11 +41,17 @@ public class AdminProductController {
 
     @DeleteMapping("/{productId}/delete")
     public ResponseEntity<ApiResponse> deleteProduct(@PathVariable Long productId) throws ProductException{
-        productService.deleteProduct(productId);
         ApiResponse res = new ApiResponse();
-        res.setMessage("Product Deleted Successfully");
-        res.setStatus(true);
-        return new ResponseEntity<>(res,HttpStatus.OK);
+        try {
+            productService.deleteProduct(productId);
+            res.setMessage("Product deleted successfully.");
+            res.setStatus(true);
+            return new ResponseEntity<>(res, HttpStatus.OK);
+        } catch (DataIntegrityViolationException e) {
+            res.setMessage("Cannot delete this product because it is linked to existing orders or carts.");
+            res.setStatus(false);
+            return new ResponseEntity<>(res, HttpStatus.CONFLICT);
+        }
     }
 
     @GetMapping("/all")
@@ -54,11 +62,9 @@ public class AdminProductController {
     }
 
     @PutMapping("/{productId}/update")
-    public ResponseEntity<Product> updateProduct(@RequestBody Product req,@PathVariable Long productId) throws ProductException{
+    public ResponseEntity<Product> updateProduct(@RequestBody UpdateProductRequest req, @PathVariable Long productId) throws ProductException {
         Product product = productService.updateProduct(productId, req);
-        ApiResponse res = new ApiResponse();
-        res.setStatus(true);
-        return new ResponseEntity<Product>(product, HttpStatus.CREATED);
+        return new ResponseEntity<>(product, HttpStatus.OK);
     }
 
     @PostMapping("/creates")

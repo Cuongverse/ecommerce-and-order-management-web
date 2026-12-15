@@ -11,7 +11,7 @@ services:
       MYSQL_PASSWORD: ${MYSQL_PASSWORD:-160422}
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-160422}
     ports:
-      - "3307:3306"
+      - "3306:3306"
     command:
       - --default-authentication-plugin=mysql_native_password
       - --character-set-server=utf8mb4

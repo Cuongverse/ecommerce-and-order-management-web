@@ -7,7 +7,7 @@
    fetch('/api/products') instead of being typed in here.
 
    img = a file name inside product_images/ (or a full https:// link).
-         Delete the img line and the pages look for <id>.png instead.
+         Delete the img line and the pages look for <id>.webp instead.
    ========================================================= */
 const REVIEWS_SAMPLE = [
     { user: "fcbuum",      date: "Aug 27, 2026", rating: 5, text: "Fast and easy, code arrived in seconds." },
@@ -24,7 +24,7 @@ const PRODUCTS = {
         category: "Gaming",
         rating: 4.5,
         reviewCount: 1280,
-        img: "testing.png",
+        img: "steam.webp",
         notice: {
             title: "Important notice",
             text: "This card tops up a Vietnam-region Steam wallet. Balance is converted to VND automatically, so make sure your account region matches before you buy."
@@ -41,28 +41,28 @@ const PRODUCTS = {
             "The balance appears in your wallet immediately."
         ],
         variants: [
-            { label: "20.000 VND Steam Wallet Card",    price: 20000,  old: 22000 },
-            { label: "50.000 VND Steam Wallet Card",    price: 50000,  old: 55000 },
-            { label: "100.000 VND Steam Wallet Card",   price: 100000, old: 110000 },
-            { label: "200.000 VND Steam Wallet Card",   price: 200000, old: 220000 },
-            { label: "500.000 VND Steam Wallet Card",   price: 500000, old: 540000 },
-            { label: "1.000.000 VND Steam Wallet Card", price: 1000000, old: 1080000, stock: false },
+            { label: "20,000 VND Steam Wallet Card",    price: 20000,  old: 22000 },
+            { label: "50,000 VND Steam Wallet Card",    price: 49000,  old: 55000 },
+            { label: "100,000 VND Steam Wallet Card",   price: 97000,  old: 108000 },
+            { label: "200,000 VND Steam Wallet Card",   price: 190000, old: 210000 },
+            { label: "500,000 VND Steam Wallet Card",   price: 475000, old: 520000 },
+            { label: "1,000,000 VND Steam Wallet Card", price: 950000, old: 1020000, stock: false },
         ],
         reviews: REVIEWS_SAMPLE,
     },
 
     "steam-usd": {
-        name: "Steam Wallet Gift Card - USD",
+        name: "Steam Wallet Gift Card - Global (USD)",
         category: "Gaming",
         rating: 4.5,
         reviewCount: 940,
-        img: "testing.png",
-        description: ["US-region Steam wallet codes, delivered instantly."],
+        img: "steam.webp",
+        description: ["Global/US-region Steam wallet codes, delivered instantly."],
         variants: [
-            { label: "$5 Steam Wallet Card",  price: 130000 },
-            { label: "$10 Steam Wallet Card", price: 255000 },
-            { label: "$20 Steam Wallet Card", price: 510000 },
-            { label: "$50 Steam Wallet Card", price: 1250000 },
+            { label: "5 USD Steam Wallet Card",   price: 125000 },
+            { label: "10 USD Steam Wallet Card",  price: 250000 },
+            { label: "20 USD Steam Wallet Card",  price: 500000 },
+            { label: "50 USD Steam Wallet Card",  price: 1250000 },
         ],
         reviews: REVIEWS_SAMPLE,
     },
@@ -72,14 +72,14 @@ const PRODUCTS = {
         category: "Streaming",
         rating: 4.5,
         reviewCount: 2210,
-        img: "testing.png",
+        img: "netflix.webp",
         description: ["Redeem on netflix.com/redeem to add credit to your account."],
         instructions: ["Go to netflix.com/redeem.", "Enter the code.", "Credit is applied to your next bill."],
         variants: [
-            { label: "$15 Netflix Gift Card",  price: 375000 },
-            { label: "$25 Netflix Gift Card",  price: 610000, old: 625000 },
-            { label: "$50 Netflix Gift Card",  price: 1200000, old: 1250000 },
-            { label: "$100 Netflix Gift Card", price: 2380000, old: 2500000 },
+            { label: "375,000 VND Netflix Gift Card",  price: 375000 },
+            { label: "625,000 VND Netflix Gift Card",  price: 612500, old: 625000 },
+            { label: "1,250,000 VND Netflix Gift Card",  price: 1200000, old: 1250000 },
+            { label: "2,500,000 VND Netflix Gift Card", price: 2375000, old: 2500000 },
         ],
         reviews: REVIEWS_SAMPLE,
     },
@@ -89,12 +89,12 @@ const PRODUCTS = {
         category: "Streaming",
         rating: 4.5,
         reviewCount: 1530,
-        img: "testing.png",
+        img: "spotify.webp",
         description: ["Add Premium time to your Spotify account."],
         variants: [
-            { label: "1 month Spotify Premium",  price: 79000 },
-            { label: "3 months Spotify Premium", price: 230000, old: 240000 },
-            { label: "6 months Spotify Premium", price: 440000, old: 480000 },
+            { label: "1 month Spotify Premium",  price: 250000 },
+            { label: "3 months Spotify Premium", price: 725000, old: 750000 },
+            { label: "6 months Spotify Premium", price: 1375000, old: 1500000 },
         ],
         reviews: REVIEWS_SAMPLE,
     },
@@ -104,13 +104,13 @@ const PRODUCTS = {
         category: "Shopping",
         rating: 5,
         reviewCount: 3100,
-        img: "testing.png",
+        img: "amazon.webp",
         description: ["Use on Amazon for millions of items."],
         variants: [
-            { label: "$10 Amazon Gift Card",  price: 250000 },
-            { label: "$50 Amazon Gift Card",  price: 1225000, old: 1250000 },
-            { label: "$100 Amazon Gift Card", price: 2425000, old: 2500000 },
-            { label: "$500 Amazon Gift Card", price: 12000000, old: 12500000 },
+            { label: "250,000 VND Amazon Gift Card",  price: 250000 },
+            { label: "1,250,000 VND Amazon Gift Card",  price: 1225000, old: 1250000 },
+            { label: "2,500,000 VND Amazon Gift Card", price: 2425000, old: 2500000 },
+            { label: "12,500,000 VND Amazon Gift Card", price: 12000000, old: 12500000 },
         ],
         reviews: REVIEWS_SAMPLE,
     },

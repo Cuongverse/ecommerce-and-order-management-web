@@ -8,7 +8,11 @@ import com.it3180hust.repository.OrderItemRepository;
 @Service 
 public class OrderItemServiceImplementation implements OrderItemService{
 
-    private OrderItemRepository orderItemRepository;
+    private final OrderItemRepository orderItemRepository;
+
+    public OrderItemServiceImplementation(OrderItemRepository orderItemRepository) {
+        this.orderItemRepository = orderItemRepository;
+    }
 
     @Override
     public OrderItem createOrderItem(OrderItem orderItem) {

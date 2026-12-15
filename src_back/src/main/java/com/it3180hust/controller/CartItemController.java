@@ -1,11 +1,11 @@
 package com.it3180hust.controller;
 
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -44,19 +44,19 @@ public class CartItemController {
     }
 
     @GetMapping("/id/{cartItemId}")
-    ResponseEntity<CartItem> findCartItemById(@PathVariable Long cartItemId) throws CartItemException{
+    ResponseEntity<CartItem> findCartItemById(@PathVariable Long cartItemId,
+                                                @RequestHeader("Authorization") String jwt) 
+                                                throws CartItemException, AccessDeniedException, UserException{
         CartItem ci = cartItemService.findCartItemById(cartItemId);
+        User user = userService.findUserProfileByJwt(jwt);
+
+        if (user == null || ci.getUserId() == null || !ci.getUserId().equals(user.getId())){
+            throw new AccessDeniedException("You do not have permission to view your cart");
+        }
         return new ResponseEntity<>(ci, HttpStatus.ACCEPTED);
     }
 
-    @PostMapping("/creates")
-    ResponseEntity<ApiResponse> createCartItemHandler(@RequestBody CartItem cartItem){
-        cartItemService.createCartItem(cartItem);
-        ApiResponse res = new ApiResponse();
-        res.setStatus(true);
-        res.setMessage("Cart Item Created Successfully");
-        return new ResponseEntity<>(res, HttpStatus.CREATED);
-    }
+    // bỏ createCartItemHandler vì không sử dụng.
 
     @PutMapping("/update/{cartItemId}")
     ResponseEntity<CartItem> updateCartItemHandler(@RequestBody CartItem cartItem,

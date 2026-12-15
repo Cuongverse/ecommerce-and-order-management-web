@@ -54,6 +54,12 @@ public class Product {
     @Column(name="quantity")
     private int quantity;
 
+    @Column(name="physical_quantity")
+    private Integer physicalQuantity = 0;
+
+    @Column(name="reserved_quantity")
+    private Integer reservedQuantity = 0;
+
     @Column(name="brand")
     private String brand;
 
@@ -187,6 +193,22 @@ public class Product {
         this.quantity = quantity;
     }
 
+    public int getPhysicalQuantity() {
+        return physicalQuantity != null ? physicalQuantity : (quantity > 0 ? quantity : 0);
+    }
+
+    public void setPhysicalQuantity(Integer physicalQuantity) {
+        this.physicalQuantity = physicalQuantity != null ? physicalQuantity : 0;
+    }
+
+    public int getReservedQuantity() {
+        return reservedQuantity != null ? reservedQuantity : 0;
+    }
+
+    public void setReservedQuantity(Integer reservedQuantity) {
+        this.reservedQuantity = reservedQuantity != null ? reservedQuantity : 0;
+    }
+
     public String getBrand() {
         return brand;
     }
@@ -257,5 +279,33 @@ public class Product {
 
     public void setSkus(List<Sku> skus) {
         this.skus = skus;
+    }
+
+    public Sku findSkuBySize(String size) {
+        if (size == null || size.isBlank() || skus == null) {
+            return null;
+        }
+        String target = size.trim();
+        for (Sku sku : skus) {
+            if (sku != null && ((sku.getTierName() != null && sku.getTierName().equalsIgnoreCase(target))
+                    || (sku.getSkuCode() != null && sku.getSkuCode().equalsIgnoreCase(target)))) {
+                return sku;
+            }
+        }
+        return null;
+    }
+
+    public int getUnitPriceForSize(String size) {
+        Sku sku = findSkuBySize(size);
+        return (sku != null && sku.getPrice() > 0) ? sku.getPrice() : this.price;
+    }
+
+    public int getUnitDiscountedPriceForSize(String size) {
+        Sku sku = findSkuBySize(size);
+        if (sku != null) {
+            if (sku.getDiscountedPrice() > 0) return sku.getDiscountedPrice();
+            if (sku.getPrice() > 0) return sku.getPrice();
+        }
+        return this.discountedPrice > 0 ? this.discountedPrice : this.price;
     }
 }

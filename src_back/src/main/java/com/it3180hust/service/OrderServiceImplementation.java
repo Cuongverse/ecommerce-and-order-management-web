@@ -2,7 +2,10 @@ package com.it3180hust.service;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import org.springframework.stereotype.Service;
@@ -15,6 +18,7 @@ import com.it3180hust.model.Order;
 import com.it3180hust.model.OrderItem;
 import com.it3180hust.model.PaymentDetails;
 import com.it3180hust.model.Product;
+import com.it3180hust.model.Sku;
 import com.it3180hust.model.User;
 import com.it3180hust.repository.AddressRepository;
 import com.it3180hust.repository.CartRepository;
@@ -25,7 +29,7 @@ import com.it3180hust.repository.UserRepository;
 
 import jakarta.transaction.Transactional;
 
-@Transactional 
+@Transactional(rollbackOn = Exception.class)
 @Service 
 public class OrderServiceImplementation implements OrderService {
 
@@ -55,29 +59,77 @@ public class OrderServiceImplementation implements OrderService {
 
     @Override
     public Order createOrder(User user, Address shippingAddress) throws OrderException {
+        return createOrder(user, shippingAddress, "COD");
+    }
+
+    @Override
+    public Order createOrder(User user, Address shippingAddress, String paymentMethod) throws OrderException {
+        shippingAddress.setId(null);
         shippingAddress.setUser(user);
         Address address = addressRepository.save(shippingAddress);
         user.getAddress().add(address);
         userRepository.save(user);
 
         Cart cart = cartService.findUserCart(user.getId());
+        if (cart == null || cart.getCartItems() == null || cart.getCartItems().isEmpty()){
+            throw new OrderException("Your cart is empty");
+        }
+
         List<OrderItem> orderItems = new ArrayList<>();
+        Map<Object, Product> productsByKey = new LinkedHashMap<>();
+        Map<Object, Integer> requestedQuantities = new LinkedHashMap<>();
+        Map<Sku, Integer> requestedSkuQuantities = new IdentityHashMap<>();
 
         for (CartItem item : cart.getCartItems()) {
             Product product = item.getProduct();
-            
-            // 1. Kiểm tra tồn kho trước khi đặt hàng
-            if (product.getQuantity() < item.getQuantity()) {
-                throw new OrderException("Product " + product.getTitle() + " is out of stock (available: " + product.getQuantity() + ")");
+            if (product == null || item.getQuantity() <= 0) {
+                throw new OrderException("Cart contains an invalid product quantity.");
             }
+            Object key = product.getId() != null
+                    ? product.getId()
+                    : "REF-" + System.identityHashCode(product);
+            productsByKey.putIfAbsent(key, product);
+            requestedQuantities.merge(key, item.getQuantity(), Math::addExact);
 
-            // Trừ số lượng tồn kho
-            product.setQuantity(product.getQuantity() - item.getQuantity());
+            Sku sku = product.findSkuBySize(item.getSize());
+            if (sku != null) {
+                requestedSkuQuantities.merge(sku, item.getQuantity(), Math::addExact);
+            }
+        }
+
+        for (Map.Entry<Object, Integer> entry : requestedQuantities.entrySet()) {
+            Product product = productsByKey.get(entry.getKey());
+            int availableQuantity = getAvailableQuantity(product);
+            if (availableQuantity < entry.getValue()) {
+                throw new OrderException("Product " + product.getTitle()
+                        + " is out of stock (available: " + availableQuantity + ")");
+            }
+        }
+
+        for (Map.Entry<Sku, Integer> entry : requestedSkuQuantities.entrySet()) {
+            Sku sku = entry.getKey();
+            if (sku.getQuantity() < entry.getValue()) {
+                throw new OrderException("Option " + sku.getTierName()
+                        + " is out of stock (available: " + Math.max(0, sku.getQuantity()) + ")");
+            }
+        }
+
+        for (Map.Entry<Sku, Integer> entry : requestedSkuQuantities.entrySet()) {
+            Sku sku = entry.getKey();
+            sku.setQuantity(sku.getQuantity() - entry.getValue());
+        }
+
+        for (Map.Entry<Object, Integer> entry : requestedQuantities.entrySet()) {
+            Product product = productsByKey.get(entry.getKey());
+            product.setReservedQuantity(product.getReservedQuantity() + entry.getValue());
+            product.setQuantity(product.getPhysicalQuantity() - product.getReservedQuantity());
             productRepository.save(product);
+        }
 
+        for (CartItem item : cart.getCartItems()) {
             OrderItem orderItem = new OrderItem();
             orderItem.setPrice(item.getPrice());
-            orderItem.setProduct(product);
+            orderItem.setProduct(item.getProduct());
             orderItem.setQuantity(item.getQuantity());
             orderItem.setSize(item.getSize());
             orderItem.setUserId(item.getUserId());
@@ -98,10 +150,14 @@ public class OrderServiceImplementation implements OrderService {
         createdOrder.setShippingAddress(address);
         createdOrder.setOrderDate(LocalDateTime.now());
         createdOrder.setOrderStatus("PENDING");
-        if (createdOrder.getPaymenDetails() == null) {
-            createdOrder.setPaymenDetails(new PaymentDetails());
+        if (createdOrder.getPaymentDetails() == null) {
+            createdOrder.setPaymentDetails(new PaymentDetails());
         }
-        createdOrder.getPaymenDetails().setStatus("PENDING");
+        String normalizedMethod = (paymentMethod != null && paymentMethod.trim().equalsIgnoreCase("VNPAY"))
+                ? "VNPAY"
+                : "COD";
+        createdOrder.getPaymentDetails().setPaymentMethod(normalizedMethod);
+        createdOrder.getPaymentDetails().setStatus("PENDING");
         createdOrder.setCreatedAt(LocalDateTime.now());
 
         Order savedOrder = orderRepository.save(createdOrder);
@@ -139,17 +195,32 @@ public class OrderServiceImplementation implements OrderService {
     @Override
     public Order placedOrder(long orderId) throws OrderException {
         Order order = findOrderById(orderId);
-        order.setOrderStatus("PLACED");
-        if (order.getPaymenDetails() == null) {
-            order.setPaymenDetails(new PaymentDetails());
+        if ("PLACED".equalsIgnoreCase(order.getOrderStatus())) {
+            return order;
         }
-        order.getPaymenDetails().setStatus("COMPLETED");
+        if (!"PENDING".equalsIgnoreCase(order.getOrderStatus()) && !"CREATED".equalsIgnoreCase(order.getOrderStatus())) {
+            throw new OrderException("Only pending orders can be marked as placed.");
+        }
+        order.setOrderStatus("PLACED");
+        if (order.getPaymentDetails() == null) {
+            order.setPaymentDetails(new PaymentDetails());
+        }
+        order.getPaymentDetails().setStatus("COMPLETED");
         return orderRepository.save(order);
     }
 
     @Override
     public Order confirmedOrder(Long orderId) throws OrderException {
         Order order = findOrderById(orderId);
+        if ("CONFIRMED".equalsIgnoreCase(order.getOrderStatus())) {
+            return order;
+        }
+        String status = order.getOrderStatus();
+        if (!"PENDING".equalsIgnoreCase(status)
+                && !"PLACED".equalsIgnoreCase(status)
+                && !"CREATED".equalsIgnoreCase(status)) {
+            throw new OrderException("Only pending or placed orders can be confirmed (current: " + status + ").");
+        }
         order.setOrderStatus("CONFIRMED");
         return orderRepository.save(order);
     }
@@ -157,6 +228,32 @@ public class OrderServiceImplementation implements OrderService {
     @Override
     public Order shippedOrder(long orderId) throws OrderException {
         Order order = findOrderById(orderId);
+        if ("SHIPPED".equalsIgnoreCase(order.getOrderStatus())) {
+            return order;
+        }
+        if (!"CONFIRMED".equalsIgnoreCase(order.getOrderStatus())) {
+            throw new OrderException("Only confirmed orders can be shipped.");
+        }
+
+        Map<Product, Integer> productQuantities = getOrderProductQuantities(order);
+        for (Map.Entry<Product, Integer> entry : productQuantities.entrySet()) {
+            Product product = entry.getKey();
+            int quantity = entry.getValue();
+            getAvailableQuantity(product);
+            if (product.getPhysicalQuantity() < quantity || product.getReservedQuantity() < quantity) {
+                throw new OrderException("Product " + product.getTitle() + " has insufficient reserved stock to ship.");
+            }
+        }
+
+        for (Map.Entry<Product, Integer> entry : productQuantities.entrySet()) {
+            Product product = entry.getKey();
+            int quantity = entry.getValue();
+            product.setPhysicalQuantity(product.getPhysicalQuantity() - quantity);
+            product.setReservedQuantity(product.getReservedQuantity() - quantity);
+            product.setQuantity(product.getPhysicalQuantity() - product.getReservedQuantity());
+            productRepository.save(product);
+        }
+
         order.setOrderStatus("SHIPPED");
         return orderRepository.save(order);
     }
@@ -164,24 +261,28 @@ public class OrderServiceImplementation implements OrderService {
     @Override
     public Order deliveredOrder(Long orderId) throws OrderException {
         Order order = findOrderById(orderId);
+        if ("DELIVERED".equalsIgnoreCase(order.getOrderStatus())) {
+            return order;
+        }
+        if (!"SHIPPED".equalsIgnoreCase(order.getOrderStatus())) {
+            throw new OrderException("Only shipped orders can be marked as delivered.");
+        }
         order.setOrderStatus("DELIVERED");
+        order.setDeliveryDate(LocalDateTime.now());
         return orderRepository.save(order);
     }
 
     @Override
     public Order canceledOrder(Long orderId) throws OrderException {
         Order order = findOrderById(orderId);
-        
-        // 1. Hoàn trả lại số lượng kho nếu đơn hàng bị hủy
-        if (!"CANCELLED".equalsIgnoreCase(order.getOrderStatus())) {
-            for (OrderItem item : order.getOrderItems()) {
-                Product product = item.getProduct();
-                if (product != null) {
-                    product.setQuantity(product.getQuantity() + item.getQuantity());
-                    productRepository.save(product);
-                }
-            }
+        if ("CANCELLED".equalsIgnoreCase(order.getOrderStatus())) {
+            return order;
         }
+        if ("DELIVERED".equalsIgnoreCase(order.getOrderStatus()) || "SHIPPED".equalsIgnoreCase(order.getOrderStatus())) {
+            throw new OrderException("Shipped or delivered orders cannot be cancelled.");
+        }
+
+        releaseReservedQuantity(order);
 
         order.setOrderStatus("CANCELLED");
         return orderRepository.save(order);
@@ -195,6 +296,90 @@ public class OrderServiceImplementation implements OrderService {
     @Override
     public void deleteOrder(Long orderId) throws OrderException {
         Order order = findOrderById(orderId);
+        if (!"SHIPPED".equalsIgnoreCase(order.getOrderStatus())
+                && !"DELIVERED".equalsIgnoreCase(order.getOrderStatus())
+                && !"CANCELLED".equalsIgnoreCase(order.getOrderStatus())) {
+            releaseReservedQuantity(order);
+        }
         orderRepository.delete(order);
+    }
+
+    private int getAvailableQuantity(Product product) throws OrderException {
+        int physicalQuantity = product.getPhysicalQuantity();
+        int reservedQuantity = product.getReservedQuantity();
+        if (physicalQuantity < 0 || reservedQuantity < 0 || reservedQuantity > physicalQuantity) {
+            throw new OrderException("Product " + product.getTitle() + " has invalid stock quantities.");
+        }
+        return physicalQuantity - reservedQuantity;
+    }
+
+    private Map<Product, Integer> getOrderProductQuantities(Order order) throws OrderException {
+        if (order.getOrderItems() == null) {
+            throw new OrderException("Order has no items to process.");
+        }
+
+        Map<Object, Product> productsByKey = new LinkedHashMap<>();
+        Map<Object, Integer> quantitiesByKey = new LinkedHashMap<>();
+        for (OrderItem item : order.getOrderItems()) {
+            Product product = item.getProduct();
+            if (product == null || item.getQuantity() <= 0) {
+                throw new OrderException("Order contains an invalid product quantity.");
+            }
+            Object key = product.getId() != null
+                    ? product.getId()
+                    : "REF-" + System.identityHashCode(product);
+            productsByKey.putIfAbsent(key, product);
+            quantitiesByKey.merge(key, item.getQuantity(), Math::addExact);
+        }
+        Map<Product, Integer> productQuantities = new IdentityHashMap<>();
+        for (Map.Entry<Object, Integer> entry : quantitiesByKey.entrySet()) {
+            productQuantities.put(productsByKey.get(entry.getKey()), entry.getValue());
+        }
+        return productQuantities;
+    }
+
+    private void releaseReservedQuantity(Order order) throws OrderException {
+        Map<Product, Integer> productQuantities = getOrderProductQuantities(order);
+        for (Map.Entry<Product, Integer> entry : productQuantities.entrySet()) {
+            Product product = entry.getKey();
+            getAvailableQuantity(product);
+            if (product.getReservedQuantity() < entry.getValue()) {
+                throw new OrderException("Product " + product.getTitle() + " has insufficient reserved stock to release.");
+            }
+        }
+
+        if (order.getOrderItems() != null) {
+            for (OrderItem item : order.getOrderItems()) {
+                if (item.getProduct() != null && item.getQuantity() > 0) {
+                    Sku sku = item.getProduct().findSkuBySize(item.getSize());
+                    if (sku != null) {
+                        sku.setQuantity(sku.getQuantity() + item.getQuantity());
+                    }
+                }
+            }
+        }
+
+        for (Map.Entry<Product, Integer> entry : productQuantities.entrySet()) {
+            Product product = entry.getKey();
+            product.setReservedQuantity(product.getReservedQuantity() - entry.getValue());
+            product.setQuantity(product.getPhysicalQuantity() - product.getReservedQuantity());
+            productRepository.save(product);
+        }
+    }
+
+    @Override 
+    public Order completeVnpayPayment(Long orderId, String transactionNo) throws OrderException {
+        Order order = findOrderById(orderId);
+        if (!"PENDING".equalsIgnoreCase(order.getOrderStatus())) {
+            throw new OrderException("Order is not pending.");
+        }
+        if (order.getPaymentDetails() == null) {
+            order.setPaymentDetails(new PaymentDetails());
+        }
+        order.getPaymentDetails().setPaymentMethod("VNPAY");
+        order.getPaymentDetails().setStatus("COMPLETED");
+        order.getPaymentDetails().setPaymentId(transactionNo);
+        order.setOrderStatus("CONFIRMED");
+        return orderRepository.save(order);
     }
 }

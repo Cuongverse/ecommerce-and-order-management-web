@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Log in | GiftCard</title>
     <link rel="stylesheet" href="site.css">
-    <link rel="stylesheet" href="auth.css">
+    <link rel="stylesheet" href="Auth.css">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,100..900;1,100..900&display=swap" rel="stylesheet">
@@ -50,7 +50,7 @@
                     <button type="submit" class="au-go" aria-label="Log in">&#10140;</button>
                 </div>
                 <p class="au-error" id="login-error" role="alert"></p>
-                <a href="" class="au-link">Forgot your password?</a>
+                <span class="au-link" aria-disabled="true" title="Password recovery has not been connected to the backend yet">Password recovery is not available yet.</span>
             </form>
 
             <!-- SIGN UP -->
@@ -80,6 +80,7 @@
     <a href="site.html" class="au-back">&#10094; Back to store</a>
 </main>
 
+<script src="config.js"></script>
 <script src="api.js"></script>
 <script>
 /* ---------- social icons: the same ones as the footer (decorative for now) ---------- */
@@ -144,14 +145,27 @@ async function submitAuth(form, path, payload, errorBox) {
     const button = form.querySelector(".au-go");
     errorBox.textContent = "";
 
-    if (Object.values(payload).some(v => !v.trim())) {
+    const cleaned = {};
+    for (const [key, val] of Object.entries(payload)) {
+        cleaned[key] = key === "password" ? String(val || "") : String(val || "").trim();
+    }
+
+    if (Object.values(cleaned).some(v => !v.trim())) {
         errorBox.textContent = "Please fill in every field.";
+        return;
+    }
+    if (cleaned.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleaned.email)) {
+        errorBox.textContent = "Please enter a valid email address.";
+        return;
+    }
+    if (cleaned.password && cleaned.password.length < 5) {
+        errorBox.textContent = "Password must be at least 5 characters.";
         return;
     }
 
     button.disabled = true;
     try {
-        const data = await apiFetch(path, { method: "POST", body: payload });
+        const data = await apiFetch(path, { method: "POST", body: cleaned });
         if (!data || !data.jwt) throw new Error("The server did not return a login token.");
         Auth.setToken(data.jwt);
         afterAuth();
@@ -179,8 +193,13 @@ document.getElementById("signup-form").addEventListener("submit", e => {
     }, document.getElementById("signup-error"));
 });
 
-// already logged in? no reason to be here
-if (Auth.isLoggedIn()) afterAuth();
+// already logged in? redirect unless explicitly switching accounts (?relogin=1)
+const relogin = new URLSearchParams(location.search).get("relogin") === "1";
+if (relogin) {
+    Auth.clear();
+} else if (Auth.isLoggedIn()) {
+    afterAuth();
+}
 </script>
 </body>
 </html>

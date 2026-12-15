@@ -10,6 +10,8 @@ import com.it3180hust.model.User;
 public interface OrderService {
     public Order createOrder(User user, Address shippingAddress) throws OrderException;
 
+    public Order createOrder(User user, Address shippingAddress, String paymentMethod) throws OrderException;
+
     public Order findOrderById(Long orderId) throws OrderException;
 
     public List<Order> usersOrderHistory(Long userId);
@@ -27,4 +29,6 @@ public interface OrderService {
     public List<Order> getAllOrders();
 
     public void deleteOrder(Long OrderId) throws OrderException;
+
+    public Order completeVnpayPayment(Long orderId, String transactionNo) throws OrderException;
 }

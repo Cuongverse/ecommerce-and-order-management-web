@@ -1,5 +1,7 @@
 package com.it3180hust.exception;
 
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -53,9 +55,30 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<AuthResponse> ValidationExceptionHandler(MethodArgumentNotValidException e){
         AuthResponse response = new AuthResponse();
-        // lấy message báo lỗi mà admin viết sẵn, tránh lấy error log của hệ thống
-        String erorMsg = e.getBindingResult().getAllErrors().get(0).getDefaultMessage();
+        var errors = e.getBindingResult().getAllErrors();
+        String erorMsg = errors.isEmpty() ? "Invalid request payload." : errors.get(0).getDefaultMessage();
         response.setMessage(erorMsg);
         return new ResponseEntity<>(response, HttpStatus.BAD_REQUEST);
+    }
+
+    @ExceptionHandler(IllegalArgumentException.class)
+    public ResponseEntity<AuthResponse> illegalArgumentExceptionHandler(IllegalArgumentException e){
+        AuthResponse response = new AuthResponse();
+        response.setMessage(e.getMessage());
+        return new ResponseEntity<>(response, HttpStatus.BAD_REQUEST);
+    }
+
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<AuthResponse> dataIntegrityViolationHandler(DataIntegrityViolationException e){
+        AuthResponse response = new AuthResponse();
+        response.setMessage("Operation failed due to a data constraint violation.");
+        return new ResponseEntity<>(response, HttpStatus.CONFLICT);
+    }
+    
+    @ExceptionHandler (AccessDeniedException.class)
+    public ResponseEntity<AuthResponse> accessDeniedExceptionHandler(AccessDeniedException e){
+        AuthResponse response = new AuthResponse();
+        response.setMessage(e.getMessage());
+        return new ResponseEntity<>(response, HttpStatus.FORBIDDEN);
     }
 }

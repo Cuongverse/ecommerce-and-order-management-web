@@ -1,27 +1,28 @@
 <!DOCTYPE html>
-<html lang = "en">
+<html lang="en">
     <head>
         <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
         <title>GiftCard | Website Design</title>
         <link rel="stylesheet" href = "site.css">
         <link rel="preconnect" href="https://fonts.googleapis.com">
         <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-        <link href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,100..900;1,100..900&display=swap" rel="stylesheet"> 
+        <link href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,100..900;1,100..900&display=swap" rel="stylesheet">
     </head>
 <body>
 <div class="header">
     <div class="container">
         <div class="navbar">
             <div class="logo">
-                <img src="header_images/logo.png" width="250px">
+                <img src="header_images/logo.png" alt="GiftCards">
             </div>
             <nav>
                 <ul>
                     <li><a href="site.html">Home</a></li>
                     <li><a href="site.html#featured">Gift Cards</a></li>
                     <li><a href="site.html#vouchers">Vouchers</a></li>
-                    <li><a href="orders.html">My Orders</a></li>
-                    <li><a href="admin.html">Admin</a></li>
+                    <li><a href="Orders.html">My Orders</a></li>
+                    <li><a href="Admin.html">Admin</a></li>
                 </ul>
             </nav>
 
@@ -63,19 +64,19 @@
 
         <div class="row">
             <div class="col-2">
-                <h1>Giftcards the gift <br> that keeps on giving</h1>
-                <p>blah blah blah ...</p>
-                <a href="" class="btn">Buy Now &#128722;</a>
+                <h1>GiftCards — The Gift <br> That Keeps On Giving</h1>
+                <p>Instant digital gift cards, game top-ups, and e-vouchers delivered securely in seconds.</p>
+                <a href="#featured" class="btn">Buy Now &#128722;</a>
             </div>
             <div class="col-2">
                 <div class ="slider">
                     <div class ="slide-track">
-                        <img src="header_images/game1_banner.png" alt="Banner 1">
-                        <img src="header_images/game2_banner.png" alt="Banner 2">
-                        <img src="header_images/game3_banner.png" alt="Banner 3">
-                        <img src="header_images/game4_banner.png" alt="Banner 4">
-                        <img src="header_images/game5_banner.png" alt="Banner 5">
-                        <img src="header_images/game6_banner.png" alt="Banner 6">
+                        <img src="header_images/game1_banner.webp" alt="Banner 1">
+                        <img src="header_images/game2_banner.webp" alt="Banner 2">
+                        <img src="header_images/game3_banner.webp" alt="Banner 3">
+                        <img src="header_images/game4_banner.webp" alt="Banner 4">
+                        <img src="header_images/game5_banner.webp" alt="Banner 5">
+                        <img src="header_images/game6_banner.webp" alt="Banner 6">
                     </div>
                 <button class="slider-btn prev">&#10094;</button>
                 <button class="slider-btn next">&#10095;</button>
@@ -83,7 +84,7 @@
                 </div>
             </div>
         </div>
-    </div> 
+    </div>
 </div>
 
 <!--Product categories display-->
@@ -102,32 +103,7 @@
         </div>
 
         <div class="deal-grid">
-            <a href="" class="deal-card">
-                <span class="deal-badge">-20%</span>
-                <img src="product_images/testing.png" alt="Deal 1">
-                <div class="deal-info">
-                    <h4>EA FC Mobile Gift Card</h4>
-                    <p><span class="old">$40</span> <span class="new">$500</span></p>
-                </div>
-            </a>
-
-            <a href="" class="deal-card">
-                <span class="deal-badge">-15%</span>
-                <img src="product_images/testing.png" alt="Deal 2">
-                <div class="deal-info">
-                    <h4>EA FC Mobile Gift Card</h4>
-                    <p><span class="old">$100</span> <span class="new">$855</span></p>
-                </div>
-            </a>
-
-            <a href="" class="deal-card">
-                <span class="deal-badge">-30%</span>
-                <img src="product_images/testing.png" alt="Deal 3">
-                <div class="deal-info">
-                    <h4>EA FC Mobile Gift Card</h4>
-                    <p><span class="old">$15</span> <span class="new">$140</span></p>
-                </div>
-            </a>
+            <p class="no-results">Loading limited-time offers...</p>
         </div>
     </div>
 </section>
@@ -140,7 +116,7 @@
             <select class="sort-select" id="sort-select" aria-label="Sort products">
                 <option value="suggested">Default Sorting</option>
                 <option value="under">Dưới 500.000₫</option>
-                <option value="above">Trên 500.000₫</option>
+                <option value="above">Từ 500.000₫</option>
                 <option value="top">Top rated</option>
                 <option value="low">Price: low to high</option>
             </select>
@@ -153,7 +129,7 @@
     <div class="small-container">
         <div class="services-head">
             <h2>Other Services</h2>
-            <a href="" class="view-all">View all &#10095;</a>
+            <a href="#featured" class="view-all">View all &#10095;</a>
         </div>
 
         <div class="services-wrap">
@@ -168,7 +144,7 @@
 <section class="voucher-section" id="vouchers">
     <div class="section-head">
         <h2>Voucher</h2>
-        <a href="" class="view-all">View all &#10095;</a>
+        <a href="#vouchers" class="view-all">View all &#10095;</a>
     </div>
 
     <div class="voucher-grid">
@@ -177,11 +153,11 @@
         <div class="voucher-panel">
             <div class="panel-head">
                 <h3>Food &amp; Drink</h3>
-                <a href="" class="view-more">View more</a>
+                <a href="#featured" class="view-more">View more</a>
             </div>
 
             <div class="voucher-item">
-                <img src="product_images/voucher/voucher images.png" alt="">
+                <img src="product_images/voucher/starbucks.webp" alt="Starbucks Voucher">
                 <div class="info">
                     <h4>Starbucks Voucher</h4>
                     <p class="price">50,000&#8363; ~ 500,000&#8363;</p>
@@ -189,7 +165,7 @@
                 </div>
             </div>
             <div class="voucher-item">
-                <img src="product_images/voucher/voucher images.png" alt="">
+                <img src="product_images/voucher/kfc.webp" alt="KFC Voucher">
                 <div class="info">
                     <h4>KFC Voucher</h4>
                     <p class="price">50,000&#8363; ~ 300,000&#8363;</p>
@@ -197,7 +173,7 @@
                 </div>
             </div>
             <div class="voucher-item">
-                <img src="product_images/voucher/voucher images.png" alt="">
+                <img src="product_images/voucher/highlands-coffee.webp" alt="Highlands Coffee">
                 <div class="info">
                     <h4>Highlands Coffee</h4>
                     <p class="price">30,000&#8363; ~ 200,000&#8363;</p>
@@ -210,11 +186,11 @@
         <div class="voucher-panel">
             <div class="panel-head">
                 <h3>Travel</h3>
-                <a href="" class="view-more">View more</a>
+                <a href="#featured" class="view-more">View more</a>
             </div>
 
             <div class="voucher-item">
-                <img src="product_images/voucher/voucher images.png" alt="">
+                <img src="product_images/voucher/grab.webp" alt="Grab Voucher">
                 <div class="info">
                     <h4>Grab Voucher</h4>
                     <p class="price">50,000&#8363; ~ 500,000&#8363;</p>
@@ -222,7 +198,7 @@
                 </div>
             </div>
             <div class="voucher-item">
-                <img src="product_images/voucher/voucher images.png" alt="">
+                <img src="product_images/voucher/agoda.webp" alt="Agoda Voucher">
                 <div class="info">
                     <h4>Agoda Voucher</h4>
                     <p class="price">200,000&#8363; ~ 2,000,000&#8363;</p>
@@ -230,7 +206,7 @@
                 </div>
             </div>
             <div class="voucher-item">
-                <img src="product_images/voucher/voucher images.png" alt="">
+                <img src="product_images/voucher/traveloka.webp" alt="Traveloka Voucher">
                 <div class="info">
                     <h4>Traveloka Voucher</h4>
                     <p class="price">100,000&#8363; ~ 1,000,000&#8363;</p>
@@ -243,11 +219,11 @@
         <div class="voucher-panel">
             <div class="panel-head">
                 <h3>Entertainment</h3>
-                <a href="" class="view-more">View more</a>
+                <a href="#featured" class="view-more">View more</a>
             </div>
 
             <div class="voucher-item">
-                <img src="product_images/voucher/voucher images.png" alt="">
+                <img src="product_images/voucher/cgv-cinema.webp" alt="CGV Cinema">
                 <div class="info">
                     <h4>CGV Cinema</h4>
                     <p class="price">80,000&#8363; ~ 400,000&#8363;</p>
@@ -255,7 +231,7 @@
                 </div>
             </div>
             <div class="voucher-item">
-                <img src="product_images/voucher/voucher images.png" alt="">
+                <img src="product_images/voucher/lotte-cinema.webp" alt="Lotte Cinema">
                 <div class="info">
                     <h4>Lotte Cinema</h4>
                     <p class="price">80,000&#8363; ~ 400,000&#8363;</p>
@@ -263,7 +239,7 @@
                 </div>
             </div>
             <div class="voucher-item">
-                <img src="product_images/voucher/voucher images.png" alt="">
+                <img src="product_images/voucher/karaoke.webp" alt="Karaoke Voucher">
                 <div class="info">
                     <h4>Karaoke Voucher</h4>
                     <p class="price">100,000&#8363; ~ 600,000&#8363;</p>
@@ -281,14 +257,14 @@
         <div class="footer-grid">
             <div class="footer-col">
                 <h3>GiftCards</h3>
-                <p>the Gift that keeps people gambling away their lifes</p>
+                <p>Your trusted store for instant digital gift cards, game top-ups, and e-vouchers.</p>
             </div>
 
             <div class="footer-col">
                 <h3>Contact</h3>
                 <ul>
-                    <li>📞 Hotline: <a href="tel:6767676767">6767676767</a></li>
-                    <li>✉️ Email: <a href="mailto:giftcards@prat.com">giftcards@prat.com</a></li>
+                    <li>📞 Hotline: <a href="tel:19006767">1900 6767</a></li>
+                    <li>✉️ Email: <a href="mailto:support@giftcards.vn">support@giftcards.vn</a></li>
                 </ul>
             </div>
 
@@ -334,7 +310,9 @@
         </div>
     </div>
 </footer>
+<script src="config.js"></script>
 <script src="api.js"></script>
-<script src="site.js"></script> 
+<script src="data.js"></script>
+<script src="site.js"></script>
 </body>
 </html>

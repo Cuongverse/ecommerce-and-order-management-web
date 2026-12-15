@@ -5,8 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>My Orders | GiftCard</title>
     <link rel="stylesheet" href="site.css">
-    <link rel="stylesheet" href="cart.css">
-    <link rel="stylesheet" href="orders.css">
+    <link rel="stylesheet" href="Cart.css">
+    <link rel="stylesheet" href="Orders.css">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,100..900;1,100..900&display=swap" rel="stylesheet">
@@ -18,15 +18,15 @@
     <div class="container">
         <div class="navbar">
             <div class="logo">
-                <a href="site.html"><img src="header_images/logo.png" width="250px" alt="GiftCards"></a>
+                <a href="site.html"><img src="header_images/logo.png" alt="GiftCards"></a>
             </div>
             <nav>
                 <ul>
                     <li><a href="site.html">Home</a></li>
                     <li><a href="site.html#featured">Gift Cards</a></li>
                     <li><a href="site.html#vouchers">Vouchers</a></li>
-                    <li><a href="orders.html">My Orders</a></li>
-                    <li><a href="admin.html">Admin</a></li>
+                    <li><a href="Orders.html">My Orders</a></li>
+                    <li><a href="Admin.html">Admin</a></li>
                 </ul>
             </nav>
 
@@ -93,20 +93,21 @@
     </div>
 </footer>
 
+<script src="config.js"></script>
 <script src="api.js"></script>
 <script>
 const $ = sel => document.querySelector(sel);
-const money = n => {
-    const num = Math.round(Number(n ?? 0));
-    return new Intl.NumberFormat('vi-VN').format(num) + '₫';
-};
+const money = n => new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND', maximumFractionDigits: 0 }).format(n);
 const esc = s => String(s).replace(/[&<>"']/g, c => (
     { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
 ));
 
 // full link as-is, or a file name (with or without the product_images/ folder in front)
-const imageFor = url => {
-    if (!url) return 'product_images/testing.png';
+const imageFor = (url, product) => {
+    if (typeof resolveProductImage === 'function') {
+        return resolveProductImage(url, product && product.title, product && product.brand);
+    }
+    if (!url) return 'product_images/default-card.webp';
     if (/^(https?:|data:|\/)/.test(url)) return url;
     return url.startsWith('product_images/') ? url : 'product_images/' + url;
 };
@@ -192,9 +193,14 @@ async function selectOrder(id) {
         if (selected !== id) return;                      // the user already clicked another order
 
         const a = o.shippingAddress || {};
-        const pay = o.paymenDetails || {};                // (sic) that is how the backend spells it
+        const pay = o.paymentDetails || o.paymenDetails || {};                // (sic) that is how the backend spells it
         const original = o.totalPrice || 0;
         const total = orderTotal(o);
+        const statusNorm = norm(o.orderStatus);
+        const payStatus = String(pay.status || '').toUpperCase();
+        const payMethod = String(pay.paymentMethod || '').toUpperCase();
+        const canPayVnpay = statusNorm === 'PENDING' && payStatus !== 'COMPLETED';
+        const canCancel = statusNorm === 'PENDING';
 
         box.innerHTML = `
             <div class="od-detail-head"><h3>Order #${o.id}</h3>${badge(o.orderStatus)}</div>
@@ -207,7 +213,7 @@ async function selectOrder(id) {
                     const line = i.discountedPrice > 0 ? i.discountedPrice : (i.price || 0);
                     return `
                     <div class="od-line">
-                        <img src="${esc(imageFor(p.imageUrl))}" alt="" onerror="this.onerror=null;this.src='product_images/testing.png'">
+                        <img src="${esc(imageFor(p.imageUrl, p))}" alt="${esc(p.title || '')}" onerror="this.onerror=null;this.src='product_images/default-card.webp'">
                         <div>${esc(p.title || 'Product')}<small>${i.size ? esc(i.size) + ' · ' : ''}Qty ${i.quantity}</small></div>
                         <span>${money(line)}</span>
                     </div>`;
@@ -226,11 +232,57 @@ async function selectOrder(id) {
 
             <div class="od-section">
                 <div class="ct-row"><span>Placed on</span><span>${esc(fmt(o.orderDate || o.createdAt))}</span></div>
-                ${pay.status ? `<div class="ct-row"><span>Payment</span><span>${esc(pay.status)}</span></div>` : ''}
+                ${payMethod ? `<div class="ct-row"><span>Payment method</span><span>${esc(payMethod)}</span></div>` : ''}
+                ${pay.status ? `<div class="ct-row"><span>Payment status</span><span>${esc(pay.status)}</span></div>` : ''}
                 <div class="ct-row"><span>Original price</span><span>${money(original)}</span></div>
                 <div class="ct-row"><span>Discount</span><span>${money(Math.max(0, original - total))}</span></div>
                 <div class="ct-row ct-total"><span>Total</span><span>${money(total)}</span></div>
+                ${(canPayVnpay || canCancel) ? `
+                <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:16px;">
+                    ${canPayVnpay ? `<button type="button" class="ct-btn primary" id="od-pay-now" style="width:auto;padding:10px 22px;">Pay now with VNPay</button>` : ''}
+                    ${canCancel ? `<button type="button" class="ct-btn" id="od-cancel-btn" style="width:auto;padding:10px 22px;background:rgba(255,82,59,0.22);color:#ff7a6b;">Cancel order</button>` : ''}
+                </div>
+                <p class="ct-error" id="od-action-msg" role="alert"></p>` : ''}
             </div>`;
+
+        const payBtn = $('#od-pay-now');
+        if (payBtn) payBtn.addEventListener('click', async () => {
+            const msg = $('#od-action-msg');
+            msg.textContent = '';
+            payBtn.disabled = true;
+            payBtn.textContent = 'Redirecting to VNPay...';
+            try {
+                const res = await apiFetch('/api/payment/create-payment-url?orderId=' + encodeURIComponent(o.id));
+                const url = typeof res === 'string'
+                    ? res.trim()
+                    : String((res && (res.paymentUrl || res.url || res.data)) || '').trim();
+                if (!/^https?:\/\//i.test(url)) throw new Error('The server did not return a valid VNPay payment link.');
+                window.location.href = url;
+            } catch (err) {
+                msg.textContent = err.message;
+                payBtn.disabled = false;
+                payBtn.textContent = 'Pay now with VNPay';
+            }
+        });
+
+        const cancelBtn = $('#od-cancel-btn');
+        if (cancelBtn) cancelBtn.addEventListener('click', async () => {
+            if (!confirm(`Cancel Order #${o.id}?`)) return;
+            const msg = $('#od-action-msg');
+            msg.textContent = '';
+            cancelBtn.disabled = true;
+            try {
+                await apiFetch(`/api/orders/${encodeURIComponent(o.id)}/cancel`, { method: 'PUT' });
+                const fresh = await apiFetch('/api/orders/user');
+                orders = Array.isArray(fresh) ? fresh.sort((x, y) => y.id - x.id) : [];
+                renderDash();
+                renderList();
+                await selectOrder(o.id);
+            } catch (err) {
+                msg.textContent = err.message;
+                cancelBtn.disabled = false;
+            }
+        });
     } catch (err) {
         box.innerHTML = `<p class="ct-error">${esc(err.message)}</p>`;
     }
@@ -245,12 +297,12 @@ $('#od-list').addEventListener('click', e => {
 (async function init() {
     if (!Auth.isLoggedIn()) {
         showState(`<p>Log in to see your orders.</p>
-                   <a class="ct-btn primary" href="auth.html?next=${encodeURIComponent(location.href)}">Log in</a>`);
+                   <a class="ct-btn primary" href="Auth.html?next=${encodeURIComponent(location.href)}">Log in</a>`);
         return;
     }
     try {
-        orders = await apiFetch('/api/orders/user');
-        orders.sort((a, b) => b.id - a.id);              // newest first
+        const res = await apiFetch('/api/orders/user');
+        orders = Array.isArray(res) ? res.sort((a, b) => b.id - a.id) : [];              // newest first
     } catch (err) {
         showState(`<p class="ct-error">${esc(err.message)}</p>`);
         return;

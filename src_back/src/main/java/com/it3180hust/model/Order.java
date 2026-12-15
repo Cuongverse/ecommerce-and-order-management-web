@@ -16,6 +16,7 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 
 @Entity 
 @Table(name = "orders", indexes = {
@@ -26,6 +27,9 @@ public class Order {
     @Id 
     @GeneratedValue(strategy = GenerationType.AUTO)
     private Long id;
+
+    @Version
+    private Long version;
 
     @Column(name="order_id")
     private String orderId;
@@ -83,6 +87,14 @@ public class Order {
 
     public void setId(Long id) {
         this.id = id;
+    }
+
+    public Long getVersion() {
+        return version;
+    }
+
+    public void setVersion(Long version) {
+        this.version = version;
     }
 
     public String getOrderId() {
@@ -149,11 +161,11 @@ public class Order {
         this.shippingAddress = shippingAddress;
     }
 
-    public PaymentDetails getPaymenDetails() {
+    public PaymentDetails getPaymentDetails() {
         return paymenDetails;
     }
 
-    public void setPaymenDetails(PaymentDetails paymenDetails) {
+    public void setPaymentDetails(PaymentDetails paymenDetails) {
         this.paymenDetails = paymenDetails;
     }
 

@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Payment result | GiftCard</title>
+    <link rel="stylesheet" href="site.css">
+    <link rel="stylesheet" href="Cart.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,100..900;1,100..900&display=swap" rel="stylesheet">
+</head>
+<body>
+
+<div class="header">
+    <div class="container">
+        <div class="navbar">
+            <div class="logo">
+                <a href="site.html"><img src="header_images/logo.png" alt="GiftCards"></a>
+            </div>
+            <nav>
+                <ul>
+                    <li><a href="site.html">Home</a></li>
+                    <li><a href="site.html#featured">Gift Cards</a></li>
+                    <li><a href="site.html#vouchers">Vouchers</a></li>
+                    <li><a href="Orders.html">My Orders</a></li>
+                </ul>
+            </nav>
+        </div>
+    </div>
+</div>
+
+<main class="ct-wrap">
+    <div class="pr-card" id="pr-card">
+        <div class="pr-icon" id="pr-icon" aria-hidden="true"></div>
+        <h1 id="pr-title">Checking payment...</h1>
+        <p id="pr-message"></p>
+        <p class="pr-order" id="pr-order" hidden></p>
+        <div class="pr-actions">
+            <a class="ct-btn primary" href="Orders.html">View my orders</a>
+            <a class="ct-btn ghost" href="site.html">Back to home</a>
+        </div>
+    </div>
+</main>
+
+<footer class="footer ct-footer">
+    <div class="container">
+        <div class="footer-bottom">
+            <p>&copy; 2026 GiftCards. All rights reserved.</p>
+        </div>
+    </div>
+</footer>
+
+<script src="config.js"></script>
+<script src="api.js"></script>
+<script>
+// The backend redirects here: payment-result.html?status=success|failed&orderId=...&message=...
+(async function renderPaymentResult() {
+    const params = new URLSearchParams(location.search);
+    let success = (params.get('status') || '').toLowerCase() === 'success';
+    const orderId = params.get('orderId');
+    let message = params.get('message');
+
+    // Verify real payment status from the backend when logged in
+    if (orderId && /^\d+$/.test(orderId) && typeof Auth !== 'undefined' && Auth.isLoggedIn()) {
+        try {
+            const order = await apiFetch('/api/orders/' + encodeURIComponent(orderId));
+            const pay = (order && (order.paymentDetails || order.paymenDetails)) || {};
+            const payStatus = String(pay.status || '').toUpperCase();
+            const orderStatus = String((order && order.orderStatus) || '').toUpperCase();
+            if (payStatus === 'COMPLETED' || orderStatus === 'CONFIRMED' || orderStatus === 'SHIPPED' || orderStatus === 'DELIVERED') {
+                success = true;
+            } else if (payStatus === 'FAILED' || orderStatus === 'CANCELLED' || payStatus === 'PENDING') {
+                success = false;
+                if (!message && payStatus === 'PENDING') {
+                    message = 'This order has not been paid yet. You can complete payment from My Orders.';
+                }
+            }
+        } catch {
+            // Fall back to query parameters if order verification cannot be reached
+        }
+    }
+
+    document.getElementById('pr-card').classList.add(success ? 'success' : 'failed');
+    document.getElementById('pr-icon').textContent = success ? '✓' : '✕';
+    document.getElementById('pr-title').textContent = success ? 'Payment successful' : 'Transaction failed';
+    document.title = (success ? 'Payment successful' : 'Transaction failed') + ' | GiftCard';
+
+    // textContent only: the message comes from the URL, so never insert it as HTML
+    document.getElementById('pr-message').textContent = message
+        || (success ? 'Thank you! Your payment has been received and your order is confirmed.'
+                    : 'Your payment was not completed. You can try again from My Orders.');
+
+    if (orderId) {
+        const el = document.getElementById('pr-order');
+        el.textContent = 'Order #' + orderId;
+        el.hidden = false;
+    }
+})();
+</script>
+</body>
+</html>

@@ -5,9 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Admin | GiftCard</title>
     <link rel="stylesheet" href="site.css">
-    <link rel="stylesheet" href="cart.css">
-    <link rel="stylesheet" href="orders.css">
-    <link rel="stylesheet" href="admin.css">
+    <link rel="stylesheet" href="Cart.css">
+    <link rel="stylesheet" href="Orders.css">
+    <link rel="stylesheet" href="Admin.css">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,100..900;1,100..900&display=swap" rel="stylesheet">
@@ -19,15 +19,15 @@
     <div class="container">
         <div class="navbar">
             <div class="logo">
-                <a href="site.html"><img src="header_images/logo.png" width="250px" alt="GiftCards"></a>
+                <a href="site.html"><img src="header_images/logo.png" alt="GiftCards"></a>
             </div>
             <nav>
                 <ul>
                     <li><a href="site.html">Home</a></li>
                     <li><a href="site.html#featured">Gift Cards</a></li>
                     <li><a href="site.html#vouchers">Vouchers</a></li>
-                    <li><a href="orders.html">My Orders</a></li>
-                    <li><a href="admin.html">Admin</a></li>
+                    <li><a href="Orders.html">My Orders</a></li>
+                    <li><a href="Admin.html">Admin</a></li>
                 </ul>
             </nav>
 
@@ -75,17 +75,33 @@
 
     <div id="ad-app" hidden>
         <div class="ad-tabs">
-            <button type="button" class="ad-tab active" data-tab="orders">Orders</button>
+            <button type="button" class="ad-tab active" data-tab="dashboard">Dashboard</button>
+            <button type="button" class="ad-tab" data-tab="orders">Orders</button>
             <button type="button" class="ad-tab" data-tab="products">Products</button>
         </div>
         <p class="ct-error" id="ad-msg" role="alert"></p>
 
+        <!-- ===== dashboard tab ===== -->
+        <section class="ad-panel" id="panel-dashboard">
+            <div class="ad-kpis" id="ad-kpis"></div>
+            <div class="ad-dash-grid">
+                <div class="ct-card">
+                    <h3>Top 5 best sellers</h3>
+                    <div id="ad-top"></div>
+                </div>
+                <div class="ct-card">
+                    <h3>Revenue by month</h3>
+                    <div id="ad-revenue"></div>
+                </div>
+            </div>
+        </section>
+
         <!-- ===== orders tab ===== -->
-        <section class="ct-card ad-panel" id="panel-orders">
+        <section class="ct-card ad-panel" id="panel-orders" hidden>
             <div class="ad-toolbar"><div class="ad-chips" id="ad-chips"></div></div>
             <div class="ad-table-wrap">
                 <table class="ad-table">
-                    <thead><tr><th>Order</th><th>Customer</th><th>Date</th><th>Items</th><th>Total</th><th>Status</th><th>Actions</th></tr></thead>
+                    <thead><tr><th>Order</th><th>Customer</th><th>Date</th><th>Items</th><th>Total</th><th>Payment</th><th>Status</th><th>Actions</th></tr></thead>
                     <tbody id="ad-orders"></tbody>
                 </table>
             </div>
@@ -113,15 +129,12 @@
     <form class="ct-form" id="ad-form" novalidate>
         <label class="full">Title <input name="title" required></label>
         <label class="full">Description <textarea name="description"></textarea></label>
-        <label class="full">Image (file name in product_images/, or a full link) <input name="imageUrl" placeholder="netflix.png"></label>
+        <label class="full">Image (file name in product_images/, or a full link) <input name="imageUrl" placeholder="steam.webp" required></label>
         <label>Brand <input name="brand"></label>
-        <label>Color <input name="color"></label>
         <label>Price <input name="price" type="number" min="0" step="1" required></label>
         <label>Price after discount <input name="discountedPrice" type="number" min="0" step="1"></label>
         <label>Discount % <input name="discountedPercent" type="number" min="0" max="100" step="1"></label>
         <label>Stock quantity <input name="quantity" type="number" min="0" step="1"></label>
-        <label class="full">Options / sizes <input name="sizes" placeholder="S:30, M:40, L:30">
-            <span class="ad-hint">Format name:stock, separated by commas. Leave empty if the product has no options.</span></label>
         <label data-create-only>Category (top level) <input name="topLevelCategory" placeholder="Gaming"></label>
         <label data-create-only>Category (second level) <input name="secondLevelCategory" placeholder="Steam"></label>
         <label class="full" data-create-only>Category (third level) <input name="thirdLevelCategory" placeholder="Wallet cards"></label>
@@ -141,23 +154,24 @@
     </div>
 </footer>
 
+<script src="config.js"></script>
 <script src="api.js"></script>
 <script>
 const $ = sel => document.querySelector(sel);
-const money = n => {
-    const num = Math.round(Number(n ?? 0));
-    return new Intl.NumberFormat('vi-VN').format(num) + '₫';
-};
+const money = n => new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND', maximumFractionDigits: 0 }).format(n);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => (
     { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
 ));
-const imageFor = url => {
-    if (!url) return 'product_images/testing.png';
+const imageFor = (url, product) => {
+    if (typeof resolveProductImage === 'function') {
+        return resolveProductImage(url, product && product.title, product && product.brand);
+    }
+    if (!url) return 'product_images/default-card.webp';
     if (/^(https?:|data:|\/)/.test(url)) return url;
     return url.startsWith('product_images/') ? url : 'product_images/' + url;
 };
 
-/* ---------- statuses (same rules as orders.html) ---------- */
+/* ---------- statuses (same rules as Orders.html) ---------- */
 const STATUSES = ['PENDING', 'CONFIRMED', 'SHIPPED', 'DELIVERED', 'CANCELLED'];
 const LABEL = { PENDING: 'Pending', CONFIRMED: 'Confirmed', SHIPPED: 'Shipped', DELIVERED: 'Delivered', CANCELLED: 'Cancelled' };
 const norm = s => {
@@ -171,11 +185,25 @@ const fmt = v => {
     return d && !isNaN(d) ? d.toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' }) : '';
 };
 const orderTotal = o => o.totalDiscountedPrice > 0 ? o.totalDiscountedPrice : (o.totalPrice || 0);
+const PAY_STATUS = { COMPLETED: 'Paid', PENDING: 'Pending', FAILED: 'Failed' };
+const payBadge = o => {
+    const d = o.paymentDetails || o.paymenDetails || {};
+    const m = String(d.paymentMethod || '').toUpperCase();
+    const s = String(d.status || '').toUpperCase();
+    if (!m && !s) return '<span class="ad-pay unknown">Not set</span>';
+    const methodCls = m.includes('VNPAY') ? 'vnpay' : m === 'COD' ? 'cod' : 'unknown';
+    const methodLabel = methodCls === 'vnpay' ? 'VNPay' : methodCls === 'cod' ? 'COD' : (m || 'Not set');
+    const methodBadge = `<span class="ad-pay ${methodCls}">${esc(methodLabel)}</span>`;
+    if (!s) return methodBadge;
+    const statusCls = s === 'COMPLETED' ? 'paid' : s === 'FAILED' ? 'failed' : 'pending';
+    return `${methodBadge}<small><span class="ad-pay ${statusCls}">${esc(PAY_STATUS[s] || s)}</span></small>`;
+};
 
 let orders = [];
 let products = [];
 let filter = 'ALL';
 let editing = null;            // the product being edited, or null when creating
+let ordersLoaded = false;
 let productsLoaded = false;
 
 function showState(html) {
@@ -185,14 +213,108 @@ function showState(html) {
 }
 function say(msg) { $('#ad-msg').textContent = msg || ''; }
 
+let toastTimer = null;
+function notify(msg, type = 'ok') {
+    let el = $('#ad-toast');
+    if (!el) {
+        el = document.createElement('div');
+        el.id = 'ad-toast';
+        el.className = 'ad-toast';
+        el.setAttribute('role', 'status');
+        el.setAttribute('aria-live', 'polite');
+        document.body.appendChild(el);
+    }
+    el.textContent = msg;
+    el.className = 'ad-toast ' + (type === 'err' ? 'err' : 'ok') + ' show';
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('show'), 4500);
+}
+
 // backend answers 403 when the account is not an admin
 function handleError(err) {
     if (err.status === 403) {
         showState(`<p>This page needs an admin account.</p>
-                   <a class="ct-btn primary" href="auth.html?next=${encodeURIComponent(location.href)}" id="relogin">Log in as admin</a>`);
+                   <a class="ct-btn primary" href="Auth.html?relogin=1&next=${encodeURIComponent(location.href)}" id="relogin">Log in as admin</a>`);
         $('#relogin').addEventListener('click', () => Auth.clear());
     } else {
         say(err.message);
+    }
+}
+
+/* =====================================================
+   DASHBOARD TAB
+   GET /api/admin/analytics/summary          { totalRevenue, successfulOrders, cancelledOrders, totalCustomers }
+   GET /api/admin/analytics/top-selling      [{ productId, productTitle, quantitySold }]
+   GET /api/admin/analytics/revenue-by-month [{ month, revenue }]
+   ===================================================== */
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const monthLabel = m => {
+    const text = String(m == null ? '' : m);
+    const ym = /^(\d{4})-(\d{1,2})$/.exec(text);          // backend sends "2026-03"
+    if (ym && ym[2] >= 1 && ym[2] <= 12) return MONTHS[ym[2] - 1] + ' ' + ym[1];
+    const n = Number(text);
+    return Number.isInteger(n) && n >= 1 && n <= 12 ? MONTHS[n - 1] : text;
+};
+let dashboardLoaded = false;
+
+async function loadDashboard() {
+    // each block fails on its own, so one broken endpoint does not blank the page
+    const [summary, top, revenue] = await Promise.allSettled([
+        apiFetch('/api/admin/analytics/summary'),
+        apiFetch('/api/admin/analytics/top-selling'),
+        apiFetch('/api/admin/analytics/revenue-by-month'),
+    ]);
+    const forbidden = [summary, top, revenue].find(r => r.status === 'rejected' && r.reason.status === 403);
+    if (forbidden) { handleError(forbidden.reason); return; }
+    dashboardLoaded = true;
+
+    const failed = r => `<p class="ct-error">${esc(r.reason.message)}</p>`;
+
+    if (summary.status === 'fulfilled') {
+        const s = summary.value || {};
+        const cards = [
+            ['Total revenue', money(s.totalRevenue || 0), 'gold'],
+            ['Successful orders', Number(s.successfulOrders || 0).toLocaleString('en-US'), 'green'],
+            ['Cancelled orders', Number(s.cancelledOrders || 0).toLocaleString('en-US'), 'red'],
+            ['Customers', Number(s.totalCustomers || 0).toLocaleString('en-US'), 'blue'],
+        ];
+        $('#ad-kpis').innerHTML = cards.map(([label, value, tone]) =>
+            `<div class="ct-card ad-kpi ${tone}"><span>${label}</span><strong>${value}</strong></div>`).join('');
+    } else {
+        $('#ad-kpis').innerHTML = failed(summary);
+    }
+
+    if (top.status === 'fulfilled') {
+        const list = Array.from(top.value || []).slice(0, 5);
+        const max = Math.max(1, ...list.map(i => Number(i.quantitySold) || 0));
+        $('#ad-top').innerHTML = list.length ? list.map((i, n) => `
+            <div class="ad-top-row">
+                <span class="ad-rank">${n + 1}</span>
+                <div class="ad-top-main">
+                    <b>${esc(i.productTitle || ('Product #' + i.productId))}</b>
+                    <div class="ad-bar"><i style="width:${Math.round((Number(i.quantitySold) || 0) / max * 100)}%"></i></div>
+                </div>
+                <span class="ad-sold">${Number(i.quantitySold) || 0} sold</span>
+            </div>`).join('') : '<p class="ad-hint">No sales yet.</p>';
+    } else {
+        $('#ad-top').innerHTML = failed(top);
+    }
+
+    if (revenue.status === 'fulfilled') {
+        const rows = Array.from(revenue.value || []);
+        const max = Math.max(1, ...rows.map(r => Number(r.revenue) || 0));
+        $('#ad-revenue').innerHTML = rows.length ? `
+            <div class="ad-chart">${rows.map(r => `
+                <div class="ad-col" title="${esc(monthLabel(r.month))}: ${esc(money(r.revenue || 0))}">
+                    <div class="ad-col-bar"><i style="height:${Math.max(2, Math.round((Number(r.revenue) || 0) / max * 100))}%"></i></div>
+                    <span>${esc(monthLabel(r.month))}</span>
+                </div>`).join('')}</div>
+            <div class="ad-table-wrap"><table class="ad-table">
+                <thead><tr><th>Month</th><th>Revenue</th></tr></thead>
+                <tbody>${rows.map(r => `<tr><td>${esc(monthLabel(r.month))}</td><td class="ad-price">${money(r.revenue || 0)}</td></tr>`).join('')}</tbody>
+            </table></div>` : '<p class="ad-hint">No revenue data yet.</p>';
+    } else {
+        $('#ad-revenue').innerHTML = failed(revenue);
     }
 }
 
@@ -202,7 +324,7 @@ function handleError(err) {
    PUT    /api/admin/orders/{id}/confirmed | ship | deliver | cancel
    DELETE /api/admin/orders/{id}/delete
    ===================================================== */
-// which buttons make sense for which status (the backend does not check this)
+// which buttons make sense for which status
 const CAN = {
     confirm: s => s === 'PENDING',
     ship:    s => s === 'CONFIRMED',
@@ -219,8 +341,9 @@ const ACTION = {
 };
 
 async function loadOrders() {
-    orders = await apiFetch('/api/admin/orders');
-    orders.sort((a, b) => b.id - a.id);
+    const res = await apiFetch('/api/admin/orders');
+    orders = Array.isArray(res) ? res.sort((a, b) => b.id - a.id) : [];
+    ordersLoaded = true;
     renderOrders();
 }
 
@@ -246,13 +369,14 @@ function renderOrders() {
             <td>${esc(fmt(o.orderDate || o.createdAt))}</td>
             <td>${o.totalItem || (o.orderItems || []).length}</td>
             <td class="ad-price">${money(orderTotal(o))}</td>
+            <td>${payBadge(o)}</td>
             <td>${badge(o.orderStatus)}</td>
             <td><div class="ad-actions">
                 ${btn('confirm', 'Confirm', 'ok')}${btn('ship', 'Ship', 'ok')}${btn('deliver', 'Delivered', 'ok')}
                 ${btn('cancel', 'Cancel', 'danger')}${btn('delete', 'Delete', 'danger')}
             </div></td>
         </tr>`;
-    }).join('') : `<tr><td colspan="7" class="ad-hint">No orders here.</td></tr>`;
+    }).join('') : `<tr><td colspan="8" class="ad-hint">No orders here.</td></tr>`;
 }
 
 $('#ad-chips').addEventListener('click', e => {
@@ -272,6 +396,7 @@ $('#ad-orders').addEventListener('click', async e => {
     try {
         const [method, path] = ACTION[act];
         await apiFetch(`/api/admin/orders/${btn.dataset.id}/${path}`, { method });
+        dashboardLoaded = false;
         await loadOrders();
     } catch (err) {
         handleError(err);
@@ -287,20 +412,30 @@ $('#ad-orders').addEventListener('click', async e => {
    DELETE /api/admin/products/{id}/delete
    ===================================================== */
 async function loadProducts() {
-    products = await apiFetch('/api/admin/products/all');
-    products.sort((a, b) => b.id - a.id);
+    const res = await apiFetch('/api/admin/products/all');
+    products = Array.isArray(res) ? res.sort((a, b) => b.id - a.id) : [];
     productsLoaded = true;
     renderProducts();
+}
+
+// quantity < 10 -> low stock (yellow); 0 -> out of stock (red)
+const LOW_STOCK = 10;
+function stockBadge(q) {
+    const n = Number(q);
+    if (!Number.isFinite(n) || n >= LOW_STOCK) return '';
+    return n <= 0
+        ? ' <span class="ad-stock out">Out of stock</span>'
+        : ' <span class="ad-stock low">Low Stock</span>';
 }
 
 function renderProducts() {
     $('#ad-products').innerHTML = products.length ? products.map(p => `
         <tr>
-            <td><img class="ad-thumb" src="${esc(imageFor(p.imageUrl))}" alt="" onerror="this.onerror=null;this.src='product_images/testing.png'"></td>
+            <td><img class="ad-thumb" src="${esc(imageFor(p.imageUrl, p))}" alt="${esc(p.title || '')}" onerror="this.onerror=null;this.src='product_images/default-card.webp'"></td>
             <td><b>${esc(p.title)}</b><small>${esc(p.brand || '')}</small></td>
             <td>${esc((p.category && p.category.name) || '—')}</td>
             <td class="ad-price">${money(p.discountedPrice > 0 ? p.discountedPrice : p.price)}</td>
-            <td>${p.quantity}</td>
+            <td>${p.quantity} ${stockBadge(p.quantity)}</td>
             <td><div class="ad-actions">
                 <button type="button" class="ad-btn ok" data-act="edit" data-id="${p.id}">Edit</button>
                 <button type="button" class="ad-btn danger" data-act="del" data-id="${p.id}">Delete</button>
@@ -311,34 +446,52 @@ function renderProducts() {
 const form = $('#ad-form');
 const dialog = $('#ad-dialog');
 
+const priceInput = form.elements.namedItem('price');
+const dpInput = form.elements.namedItem('discountedPrice');
+const pctInput = form.elements.namedItem('discountedPercent');
+
+let lastDiscountSource = 'dp';
+
+function syncFromPercent() {
+    const price = Number(priceInput.value);
+    if (!price || price <= 0 || pctInput.value === '') return;
+    const pct = Math.min(100, Math.max(0, Number(pctInput.value)));
+    dpInput.value = Math.round(price * (1 - pct / 100));
+}
+
+function syncFromDiscountedPrice() {
+    const price = Number(priceInput.value);
+    if (!price || price <= 0 || dpInput.value === '') { pctInput.value = ''; return; }
+    const dp = Number(dpInput.value);
+    pctInput.value = Math.max(0, Math.min(100, Math.round((1 - dp / price) * 100)));
+}
+
+pctInput.addEventListener('input', () => { lastDiscountSource = 'pct'; syncFromPercent(); });
+dpInput.addEventListener('input', () => { lastDiscountSource = 'dp'; syncFromDiscountedPrice(); });
+priceInput.addEventListener('input', () => {
+    if (lastDiscountSource === 'pct' && pctInput.value !== '') syncFromPercent();
+    else if (dpInput.value !== '') syncFromDiscountedPrice();
+});
+
 function openDialog(product) {
     editing = product;
+    lastDiscountSource = 'dp';
     form.reset();
     $('#ad-form-msg').textContent = '';
     $('#ad-dialog-title').textContent = product ? 'Edit product' : 'New product';
     form.querySelectorAll('[data-create-only]').forEach(el => el.hidden = !!product);   // categories only when creating
 
     if (product) {
-        form.title.value = product.title || '';
-        form.description.value = product.description || '';
-        form.imageUrl.value = product.imageUrl || '';
-        form.brand.value = product.brand || '';
-        form.color.value = product.color || '';
-        form.price.value = product.price;
-        form.discountedPrice.value = product.discountedPrice;
-        form.discountedPercent.value = product.discountedPercent;
-        form.quantity.value = product.quantity;
-        form.sizes.value = Array.from(product.sizes || []).map(s => `${s.name}:${s.quantity}`).join(', ');
+        form.elements.namedItem('title').value = product.title || '';
+        form.elements.namedItem('description').value = product.description || '';
+        form.elements.namedItem('imageUrl').value = product.imageUrl || '';
+        form.elements.namedItem('brand').value = product.brand || '';
+        form.elements.namedItem('price').value = product.price ?? '';
+        form.elements.namedItem('discountedPrice').value = Number(product.discountedPrice) > 0 ? product.discountedPrice : '';
+        form.elements.namedItem('discountedPercent').value = product.discountedPercent ?? '';
+        form.elements.namedItem('quantity').value = product.quantity ?? 0;
     }
     dialog.showModal();
-}
-
-// "S:30, M:40" -> [{name:"S", quantity:30}, {name:"M", quantity:40}]
-function parseSizes(text) {
-    return text.split(',').map(part => part.trim()).filter(Boolean).map(part => {
-        const [name, qty] = part.split(':');
-        return { name: name.trim(), quantity: Number(qty) || 0 };
-    });
 }
 
 form.addEventListener('submit', async e => {
@@ -347,36 +500,53 @@ form.addEventListener('submit', async e => {
     const msg = $('#ad-form-msg');
     msg.textContent = '';
 
+    const title = String(f.title || '').trim();
+    // The backend requires imageUrl on create. On edit, keep the saved URL
+    // when the field is left blank so users do not accidentally erase it.
+    const imageUrl = String(f.imageUrl || '').trim() || String(editing && editing.imageUrl || '').trim();
     const price = Number(f.price);
-    if (!f.title.trim() || !(price > 0)) {
-        msg.textContent = 'A title and a price above 0 are required.';
+    if (!title || (!imageUrl && !editing) || !Number.isInteger(price) || price <= 0) {
+        msg.textContent = 'A title, an image path or URL, and a whole-number price above 0 are required.';
         return;
     }
+
     const discountedPrice = f.discountedPrice === '' ? price : Number(f.discountedPrice);
-    const discountedPercent = f.discountedPercent === ''
-        ? Math.round((1 - discountedPrice / price) * 100)
-        : Number(f.discountedPercent);
+    if (!Number.isInteger(discountedPrice) || discountedPrice <= 0 || discountedPrice > price) {
+        msg.textContent = 'The discounted price must be a whole number greater than 0 and no higher than the original price.';
+        return;
+    }
+
+    const calculatedPercent = Math.round((1 - discountedPrice / price) * 100);
+    const enteredPercent = f.discountedPercent === '' ? calculatedPercent : Number(f.discountedPercent);
+    if (!Number.isFinite(enteredPercent) || enteredPercent < 0 || enteredPercent > 100) {
+        msg.textContent = 'Discount % must be between 0 and 100.';
+        return;
+    }
+    const discountedPercent = calculatedPercent;
+
+    const quantity = f.quantity === '' ? 0 : Number(f.quantity);
+    if (!Number.isInteger(quantity) || quantity < 0) {
+        msg.textContent = 'Stock quantity must be a non-negative whole number.';
+        return;
+    }
 
     const common = {
-        title: f.title.trim(),
-        description: f.description.trim(),
-        imageUrl: f.imageUrl.trim(),
-        brand: f.brand.trim(),
-        color: f.color.trim(),
+        title,
+        description: String(f.description || '').trim(),
+        imageUrl,
+        brand: String(f.brand || '').trim(),
         price,
-        discountedPrice,
-        discountedPercent,
-        quantity: Number(f.quantity) || 0,
+        discountedPrice: discountedPrice > 0 ? discountedPrice : price,
+        discountedPercent: discountedPrice > 0 ? discountedPercent : 0,
+        quantity,
     };
-    const sizes = parseSizes(f.sizes);
 
     $('#ad-save').disabled = true;
     try {
         if (editing) {
-            // the update replaces every number we send, so numRatings is sent back unchanged
             await apiFetch(`/api/admin/products/${editing.id}/update`, {
                 method: 'PUT',
-                body: { ...common, sizes, numRatings: editing.numRatings || 0 },
+                body: common,
             });
         } else {
             if (!f.topLevelCategory.trim() || !f.secondLevelCategory.trim() || !f.thirdLevelCategory.trim()) {
@@ -388,7 +558,7 @@ form.addEventListener('submit', async e => {
                 method: 'POST',
                 body: {
                     ...common,
-                    size: sizes,                                   // (sic) the create request calls it "size"
+                    size: [],                                   // (sic) the create request calls it "size"
                     topLevelCategory: f.topLevelCategory.trim(),
                     secondLevelCategory: f.secondLevelCategory.trim(),
                     thirdLevelCategory: f.thirdLevelCategory.trim(),
@@ -416,20 +586,34 @@ $('#ad-products').addEventListener('click', async e => {
 
     if (!confirm(`Delete "${product.title}"?`)) return;
     say('');
+    btn.disabled = true;
     try {
         await apiFetch(`/api/admin/products/${product.id}/delete`, { method: 'DELETE' });
         await loadProducts();
+        notify(`Deleted "${product.title}" successfully.`, 'ok');
     } catch (err) {
-        handleError(err);
+        btn.disabled = false;
+        const reason = /foreign key constraint/i.test(err.message || '')
+            ? 'Cannot delete this product because it is linked to existing orders or carts.'
+            : (err.message || 'Delete failed.');
+        notify(`Failed to delete "${product.title}": ${reason}`, 'err');
+        handleError(err.status === 403 ? err : { message: reason });
     }
 });
 
 /* ---------- tabs ---------- */
 document.querySelectorAll('.ad-tab').forEach(tab => tab.addEventListener('click', async () => {
     document.querySelectorAll('.ad-tab').forEach(t => t.classList.toggle('active', t === tab));
+    $('#panel-dashboard').hidden = tab.dataset.tab !== 'dashboard';
     $('#panel-orders').hidden = tab.dataset.tab !== 'orders';
     $('#panel-products').hidden = tab.dataset.tab !== 'products';
     say('');
+    if (tab.dataset.tab === 'dashboard' && !dashboardLoaded) {
+        try { await loadDashboard(); } catch (err) { handleError(err); }
+    }
+    if (tab.dataset.tab === 'orders' && !ordersLoaded) {
+        try { await loadOrders(); } catch (err) { handleError(err); }
+    }
     if (tab.dataset.tab === 'products' && !productsLoaded) {
         try { await loadProducts(); } catch (err) { handleError(err); }
     }
@@ -438,11 +622,12 @@ document.querySelectorAll('.ad-tab').forEach(tab => tab.addEventListener('click'
 /* ---------- start ---------- */
 (async function init() {
     if (!Auth.isLoggedIn()) {
-        location.href = 'auth.html?next=' + encodeURIComponent(location.href);
+        location.href = 'Auth.html?next=' + encodeURIComponent(location.href);
         return;
     }
     try {
-        await loadOrders();
+        await loadDashboard();
+        if (!dashboardLoaded) return;
     } catch (err) {
         if (err.status === 403) { handleError(err); return; }
         showState(`<p class="ct-error">${esc(err.message)}</p>`);
