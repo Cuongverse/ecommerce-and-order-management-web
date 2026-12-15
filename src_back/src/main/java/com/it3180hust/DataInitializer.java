@@ -455,7 +455,7 @@ public class DataInitializer implements CommandLineRunner {
             }
 
             List<Sku> skus = product.getSkus();
-            if (skus == null || skus.isEmpty() || skus.stream().anyMatch(s -> s.getQuantity() <= 0 || s.getProduct() == null)) {
+            if (skus == null || skus.isEmpty() || skus.stream().anyMatch(s -> s.getProduct() == null)) {
                 if (skus == null) {
                     skus = new ArrayList<>();
                     product.setSkus(skus);
@@ -465,11 +465,12 @@ public class DataInitializer implements CommandLineRunner {
                 skus.addAll(buildSkus(product, product.getQuantity()));
                 changed = true;
             } else {
-                // Sync SKU tier prices in-place if they have legacy mismatched values (e.g. 200.000 VND priced at 500000)
+                // Only migrate legacy USD-converted SKU prices (200K->500000, 500K->1250000, 1M->2500000)
+                // so custom admin-edited SKU prices and legitimate 0-stock SKUs are never overwritten.
                 double discountRatio = discountRatioFor(product);
                 for (Sku sku : skus) {
-                    Integer expectedBase = expectedTierPrice(sku.getTierName());
-                    if (expectedBase != null && sku.getPrice() != expectedBase) {
+                    Integer expectedBase = legacyMismatchedTierPrice(sku.getTierName(), sku.getPrice());
+                    if (expectedBase != null) {
                         sku.setPrice(expectedBase);
                         sku.setDiscountedPrice(applyDiscount(expectedBase, discountRatio));
                         changed = true;
@@ -496,12 +497,12 @@ public class DataInitializer implements CommandLineRunner {
         return Math.max(1000, Math.min(basePrice, rounded));
     }
 
-    private Integer expectedTierPrice(String tierName) {
+    private Integer legacyMismatchedTierPrice(String tierName, int currentPrice) {
         if (tierName == null) return null;
         String normalized = tierName.trim().toUpperCase();
-        if (normalized.equals("200.000 VND")) return 200000;
-        if (normalized.equals("500.000 VND")) return 500000;
-        if (normalized.equals("1.000.000 VND")) return 1000000;
+        if (normalized.equals("200.000 VND") && currentPrice == 500000) return 200000;
+        if (normalized.equals("500.000 VND") && currentPrice == 1250000) return 500000;
+        if (normalized.equals("1.000.000 VND") && currentPrice == 2500000) return 1000000;
         return null;
     }
 

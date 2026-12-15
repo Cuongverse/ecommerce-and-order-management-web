@@ -18,6 +18,7 @@ import com.it3180hust.model.Order;
 import com.it3180hust.model.OrderItem;
 import com.it3180hust.model.PaymentDetails;
 import com.it3180hust.model.Product;
+import com.it3180hust.model.Sku;
 import com.it3180hust.model.User;
 import com.it3180hust.repository.AddressRepository;
 import com.it3180hust.repository.CartRepository;
@@ -58,6 +59,12 @@ public class OrderServiceImplementation implements OrderService {
 
     @Override
     public Order createOrder(User user, Address shippingAddress) throws OrderException {
+        return createOrder(user, shippingAddress, "COD");
+    }
+
+    @Override
+    public Order createOrder(User user, Address shippingAddress, String paymentMethod) throws OrderException {
+        shippingAddress.setId(null);
         shippingAddress.setUser(user);
         Address address = addressRepository.save(shippingAddress);
         user.getAddress().add(address);
@@ -71,6 +78,7 @@ public class OrderServiceImplementation implements OrderService {
         List<OrderItem> orderItems = new ArrayList<>();
         Map<Object, Product> productsByKey = new LinkedHashMap<>();
         Map<Object, Integer> requestedQuantities = new LinkedHashMap<>();
+        Map<Sku, Integer> requestedSkuQuantities = new IdentityHashMap<>();
 
         for (CartItem item : cart.getCartItems()) {
             Product product = item.getProduct();
@@ -82,6 +90,11 @@ public class OrderServiceImplementation implements OrderService {
                     : "REF-" + System.identityHashCode(product);
             productsByKey.putIfAbsent(key, product);
             requestedQuantities.merge(key, item.getQuantity(), Math::addExact);
+
+            Sku sku = product.findSkuBySize(item.getSize());
+            if (sku != null) {
+                requestedSkuQuantities.merge(sku, item.getQuantity(), Math::addExact);
+            }
         }
 
         for (Map.Entry<Object, Integer> entry : requestedQuantities.entrySet()) {
@@ -91,6 +104,19 @@ public class OrderServiceImplementation implements OrderService {
                 throw new OrderException("Product " + product.getTitle()
                         + " is out of stock (available: " + availableQuantity + ")");
             }
+        }
+
+        for (Map.Entry<Sku, Integer> entry : requestedSkuQuantities.entrySet()) {
+            Sku sku = entry.getKey();
+            if (sku.getQuantity() < entry.getValue()) {
+                throw new OrderException("Option " + sku.getTierName()
+                        + " is out of stock (available: " + Math.max(0, sku.getQuantity()) + ")");
+            }
+        }
+
+        for (Map.Entry<Sku, Integer> entry : requestedSkuQuantities.entrySet()) {
+            Sku sku = entry.getKey();
+            sku.setQuantity(sku.getQuantity() - entry.getValue());
         }
 
         for (Map.Entry<Object, Integer> entry : requestedQuantities.entrySet()) {
@@ -127,6 +153,10 @@ public class OrderServiceImplementation implements OrderService {
         if (createdOrder.getPaymentDetails() == null) {
             createdOrder.setPaymentDetails(new PaymentDetails());
         }
+        String normalizedMethod = (paymentMethod != null && paymentMethod.trim().equalsIgnoreCase("VNPAY"))
+                ? "VNPAY"
+                : "COD";
+        createdOrder.getPaymentDetails().setPaymentMethod(normalizedMethod);
         createdOrder.getPaymentDetails().setStatus("PENDING");
         createdOrder.setCreatedAt(LocalDateTime.now());
 
@@ -165,6 +195,12 @@ public class OrderServiceImplementation implements OrderService {
     @Override
     public Order placedOrder(long orderId) throws OrderException {
         Order order = findOrderById(orderId);
+        if ("PLACED".equalsIgnoreCase(order.getOrderStatus())) {
+            return order;
+        }
+        if (!"PENDING".equalsIgnoreCase(order.getOrderStatus()) && !"CREATED".equalsIgnoreCase(order.getOrderStatus())) {
+            throw new OrderException("Only pending orders can be marked as placed.");
+        }
         order.setOrderStatus("PLACED");
         if (order.getPaymentDetails() == null) {
             order.setPaymentDetails(new PaymentDetails());
@@ -176,6 +212,15 @@ public class OrderServiceImplementation implements OrderService {
     @Override
     public Order confirmedOrder(Long orderId) throws OrderException {
         Order order = findOrderById(orderId);
+        if ("CONFIRMED".equalsIgnoreCase(order.getOrderStatus())) {
+            return order;
+        }
+        String status = order.getOrderStatus();
+        if (!"PENDING".equalsIgnoreCase(status)
+                && !"PLACED".equalsIgnoreCase(status)
+                && !"CREATED".equalsIgnoreCase(status)) {
+            throw new OrderException("Only pending or placed orders can be confirmed (current: " + status + ").");
+        }
         order.setOrderStatus("CONFIRMED");
         return orderRepository.save(order);
     }
@@ -233,13 +278,11 @@ public class OrderServiceImplementation implements OrderService {
         if ("CANCELLED".equalsIgnoreCase(order.getOrderStatus())) {
             return order;
         }
-        if ("DELIVERED".equalsIgnoreCase(order.getOrderStatus())) {
-            throw new OrderException("Delivered orders cannot be cancelled.");
+        if ("DELIVERED".equalsIgnoreCase(order.getOrderStatus()) || "SHIPPED".equalsIgnoreCase(order.getOrderStatus())) {
+            throw new OrderException("Shipped or delivered orders cannot be cancelled.");
         }
 
-        if (!"SHIPPED".equalsIgnoreCase(order.getOrderStatus())) {
-            releaseReservedQuantity(order);
-        }
+        releaseReservedQuantity(order);
 
         order.setOrderStatus("CANCELLED");
         return orderRepository.save(order);
@@ -275,13 +318,22 @@ public class OrderServiceImplementation implements OrderService {
             throw new OrderException("Order has no items to process.");
         }
 
-        Map<Product, Integer> productQuantities = new IdentityHashMap<>();
+        Map<Object, Product> productsByKey = new LinkedHashMap<>();
+        Map<Object, Integer> quantitiesByKey = new LinkedHashMap<>();
         for (OrderItem item : order.getOrderItems()) {
             Product product = item.getProduct();
             if (product == null || item.getQuantity() <= 0) {
                 throw new OrderException("Order contains an invalid product quantity.");
             }
-            productQuantities.merge(product, item.getQuantity(), Math::addExact);
+            Object key = product.getId() != null
+                    ? product.getId()
+                    : "REF-" + System.identityHashCode(product);
+            productsByKey.putIfAbsent(key, product);
+            quantitiesByKey.merge(key, item.getQuantity(), Math::addExact);
+        }
+        Map<Product, Integer> productQuantities = new IdentityHashMap<>();
+        for (Map.Entry<Object, Integer> entry : quantitiesByKey.entrySet()) {
+            productQuantities.put(productsByKey.get(entry.getKey()), entry.getValue());
         }
         return productQuantities;
     }
@@ -293,6 +345,17 @@ public class OrderServiceImplementation implements OrderService {
             getAvailableQuantity(product);
             if (product.getReservedQuantity() < entry.getValue()) {
                 throw new OrderException("Product " + product.getTitle() + " has insufficient reserved stock to release.");
+            }
+        }
+
+        if (order.getOrderItems() != null) {
+            for (OrderItem item : order.getOrderItems()) {
+                if (item.getProduct() != null && item.getQuantity() > 0) {
+                    Sku sku = item.getProduct().findSkuBySize(item.getSize());
+                    if (sku != null) {
+                        sku.setQuantity(sku.getQuantity() + item.getQuantity());
+                    }
+                }
             }
         }
 

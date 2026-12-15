@@ -4,6 +4,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import com.it3180hust.exception.ProductException;
 import com.it3180hust.model.Product;
@@ -27,6 +28,7 @@ public class RatingServiceImplementation implements RatingService{
     }
 
     @Override
+    @Transactional
     public Rating createRating(RatingRequest req, User user) throws ProductException {
         Product product = productService.findProductById(req.getProductId());
 

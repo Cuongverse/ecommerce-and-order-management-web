@@ -150,3 +150,25 @@ dialog.ad-modal::backdrop{ background: rgba(5, 4, 20, 0.75); }
     .ad-kpis{ grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .ad-dash-grid{ grid-template-columns: 1fr; }
 }
+
+/* toast notification */
+.ad-toast{
+    position: fixed;
+    right: 24px;
+    bottom: 24px;
+    z-index: 1200;
+    max-width: min(420px, calc(100vw - 32px));
+    padding: 14px 20px;
+    border-radius: 16px;
+    color: #fff;
+    font-size: 14px;
+    line-height: 1.4;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+    opacity: 0;
+    transform: translateY(12px);
+    pointer-events: none;
+    transition: opacity 0.2s, transform 0.2s;
+}
+.ad-toast.show{ opacity: 1; transform: translateY(0); pointer-events: auto; }
+.ad-toast.ok{ background: #1e7e5a; border: 1px solid rgba(45, 212, 167, 0.5); }
+.ad-toast.err{ background: #9c2b23; border: 1px solid rgba(255, 122, 107, 0.5); }
