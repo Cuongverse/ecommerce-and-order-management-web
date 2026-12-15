@@ -1,5 +1,5 @@
 /* admin.css - admin page. Loaded AFTER site.css, cart.css and orders.css. Prefixed ad- */
-
+ 
 .ad-tabs{ display: flex; gap: 10px; margin-bottom: 24px; }
 .ad-tab{
     padding: 10px 26px;
