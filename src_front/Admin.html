@@ -129,7 +129,7 @@
     <form class="ct-form" id="ad-form" novalidate>
         <label class="full">Title <input name="title" required></label>
         <label class="full">Description <textarea name="description"></textarea></label>
-        <label class="full">Image (file name in product_images/, or a full link) <input name="imageUrl" placeholder="testing.png" required></label>
+        <label class="full">Image (file name in product_images/, or a full link) <input name="imageUrl" placeholder="steam.webp" required></label>
         <label>Brand <input name="brand"></label>
         <label>Color <input name="color"></label>
         <label>Price <input name="price" type="number" min="0" step="1" required></label>
@@ -163,8 +163,11 @@ const money = n => new Intl.NumberFormat('vi-VN', { style: 'currency', currency:
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => (
     { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
 ));
-const imageFor = url => {
-    if (!url) return 'product_images/testing.png';
+const imageFor = (url, product) => {
+    if (typeof resolveProductImage === 'function') {
+        return resolveProductImage(url, product && product.title, product && product.brand);
+    }
+    if (!url) return 'product_images/default-card.webp';
     if (/^(https?:|data:|\/)/.test(url)) return url;
     return url.startsWith('product_images/') ? url : 'product_images/' + url;
 };
@@ -409,7 +412,7 @@ function stockBadge(q) {
 function renderProducts() {
     $('#ad-products').innerHTML = products.length ? products.map(p => `
         <tr>
-            <td><img class="ad-thumb" src="${esc(imageFor(p.imageUrl))}" alt="" onerror="this.onerror=null;this.src='product_images/testing.png'"></td>
+            <td><img class="ad-thumb" src="${esc(imageFor(p.imageUrl, p))}" alt="${esc(p.title || '')}" onerror="this.onerror=null;this.src='product_images/default-card.webp'"></td>
             <td><b>${esc(p.title)}</b><small>${esc(p.brand || '')}</small></td>
             <td>${esc((p.category && p.category.name) || '—')}</td>
             <td class="ad-price">${money(p.discountedPrice > 0 ? p.discountedPrice : p.price)}</td>

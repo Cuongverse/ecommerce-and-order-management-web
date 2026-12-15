@@ -7,7 +7,7 @@
    fetch('/api/products') instead of being typed in here.
 
    img = a file name inside product_images/ (or a full https:// link).
-         Delete the img line and the pages look for <id>.png instead.
+         Delete the img line and the pages look for <id>.webp instead.
    ========================================================= */
 const REVIEWS_SAMPLE = [
     { user: "fcbuum",      date: "Aug 27, 2026", rating: 5, text: "Fast and easy, code arrived in seconds." },
@@ -24,7 +24,7 @@ const PRODUCTS = {
         category: "Gaming",
         rating: 4.5,
         reviewCount: 1280,
-        img: "testing.png",
+        img: "steam.webp",
         notice: {
             title: "Important notice",
             text: "This card tops up a Vietnam-region Steam wallet. Balance is converted to VND automatically, so make sure your account region matches before you buy."
@@ -56,7 +56,7 @@ const PRODUCTS = {
         category: "Gaming",
         rating: 4.5,
         reviewCount: 940,
-        img: "testing.png",
+        img: "steam.webp",
         description: ["US-region Steam wallet codes, delivered instantly."],
         variants: [
             { label: "20,000 VND Steam Wallet Card",  price: 20000 },
@@ -72,7 +72,7 @@ const PRODUCTS = {
         category: "Streaming",
         rating: 4.5,
         reviewCount: 2210,
-        img: "testing.png",
+        img: "netflix.webp",
         description: ["Redeem on netflix.com/redeem to add credit to your account."],
         instructions: ["Go to netflix.com/redeem.", "Enter the code.", "Credit is applied to your next bill."],
         variants: [
@@ -89,7 +89,7 @@ const PRODUCTS = {
         category: "Streaming",
         rating: 4.5,
         reviewCount: 1530,
-        img: "testing.png",
+        img: "spotify.webp",
         description: ["Add Premium time to your Spotify account."],
         variants: [
             { label: "1 month Spotify Premium",  price: 250000 },
@@ -104,7 +104,7 @@ const PRODUCTS = {
         category: "Shopping",
         rating: 5,
         reviewCount: 3100,
-        img: "testing.png",
+        img: "amazon.webp",
         description: ["Use on Amazon for millions of items."],
         variants: [
             { label: "250,000 VND Amazon Gift Card",  price: 250000 },
