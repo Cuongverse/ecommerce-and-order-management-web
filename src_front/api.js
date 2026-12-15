@@ -20,6 +20,65 @@
     window.ROOT = ROOT;
     window.API_BASE = API_BASE;
 
+    /* ---------- shared WebP product image resolver ---------- */
+    const DEFAULT_PRODUCT_IMAGE = 'product_images/default-card.webp';
+    const LEGACY_PLACEHOLDER_PATTERNS = [
+        /testing\.png$/i,
+        /voucher images\.png$/i,
+        /images\.unsplash\.com\/photo-(1542751371-adc38448a05e|1511512578047-dfb367046420|1521572267360-ee0c2909d518|1525966222134-fcfa99b8ae77|1542291026-7eec264c27ff)/i,
+        /(^|\/)(Pubg\.jpg|Genshin Impact\.webp|Minecraft\.png|Mobile Legend\.webp|Valorant\.webp|Free Fire\.webp|Nitendo\.webp|Xbox\.webp|PlayStation\.webp|Steam\.webp|Roblox\.webp)$/,
+    ];
+    const PRODUCT_IMAGE_RULES = [
+        { keys: ['minecraft dungeons'], file: 'minecraft-dungeons.webp' },
+        { keys: ['minecraft'], file: 'minecraft.webp' },
+        { keys: ['pubg'], file: 'pubg.webp' },
+        { keys: ['genshin', 'genesis crystal'], file: 'genshin-impact.webp' },
+        { keys: ['steam'], file: 'steam.webp' },
+        { keys: ['valorant', ' vp'], file: 'valorant.webp' },
+        { keys: ['roblox', 'robux'], file: 'roblox.webp' },
+        { keys: ['playstation', 'psn'], file: 'playstation.webp' },
+        { keys: ['xbox'], file: 'xbox.webp' },
+        { keys: ['nintendo', 'nitendo', 'eshop'], file: 'nintendo.webp' },
+        { keys: ['free fire'], file: 'free-fire.webp' },
+        { keys: ['mobile legend'], file: 'mobile-legends.webp' },
+        { keys: ['netflix'], file: 'netflix.webp' },
+        { keys: ['spotify'], file: 'spotify.webp' },
+        { keys: ['disney'], file: 'disney-plus.webp' },
+        { keys: ['amazon'], file: 'amazon.webp' },
+        { keys: ['google play', 'google'], file: 'google-play.webp' },
+        { keys: ['apple', 'itunes'], file: 'apple.webp' },
+        { keys: ['discord', 'nitro'], file: 'discord-nitro.webp' },
+        { keys: ['telegram'], file: 'telegram-premium.webp' },
+        { keys: ['twitch'], file: 'twitch.webp' },
+        { keys: ['microsoft', 'office 365'], file: 'microsoft-365.webp' },
+        { keys: ['adobe', 'creative cloud'], file: 'adobe-creative-cloud.webp' },
+        { keys: ['nordvpn'], file: 'nordvpn.webp' },
+        { keys: ['starbucks'], file: 'voucher/starbucks.webp' },
+        { keys: ['kfc'], file: 'voucher/kfc.webp' },
+        { keys: ['highlands'], file: 'voucher/highlands-coffee.webp' },
+        { keys: ['grab'], file: 'voucher/grab.webp' },
+        { keys: ['agoda'], file: 'voucher/agoda.webp' },
+        { keys: ['traveloka'], file: 'voucher/traveloka.webp' },
+        { keys: ['cgv'], file: 'voucher/cgv-cinema.webp' },
+        { keys: ['lotte'], file: 'voucher/lotte-cinema.webp' },
+        { keys: ['karaoke'], file: 'voucher/karaoke.webp' },
+    ];
+
+    function resolveProductImage(url, title, brand, prefix = '') {
+        const raw = String(url || '').trim();
+        const isLegacyOrMissing = !raw || LEGACY_PLACEHOLDER_PATTERNS.some(re => re.test(raw));
+        if (!isLegacyOrMissing) {
+            if (/^(https?:|data:|\/|\.\.\/)/i.test(raw)) return raw;
+            return raw.startsWith('product_images/') ? prefix + raw : prefix + 'product_images/' + raw;
+        }
+        const haystack = `${title || ''} ${brand || ''} ${raw}`.toLowerCase();
+        const match = PRODUCT_IMAGE_RULES.find(rule => rule.keys.some(k => haystack.includes(k)));
+        return prefix + (match ? 'product_images/' + match.file : DEFAULT_PRODUCT_IMAGE);
+    }
+
+    window.DEFAULT_PRODUCT_IMAGE = DEFAULT_PRODUCT_IMAGE;
+    window.resolveProductImage = resolveProductImage;
+
     function readClaims(token) {
         if (!token) return null;
         try {

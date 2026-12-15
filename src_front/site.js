@@ -358,13 +358,13 @@ const VOUCHER_ICON = { starbucks: 'coffee', highlands: 'coffee', kfc: 'food', gr
                        traveloka: 'flight', cgv: 'cinema', lotte: 'cinema', karaoke: 'karaoke' };
 function voucherImages(product) {
     const brand = String(product.brand || '').toLowerCase().replace(/[^a-z0-9]/g, '');
-    const own = product.imageUrl && !/voucher images/i.test(product.imageUrl) ? [imageFromBackend(product.imageUrl)] : [];
+    const resolved = imageFromBackend(product.imageUrl, product);
     return [
-        ...own,
+        resolved,
         brand ? 'product_images/voucher/' + brand + '.svg' : null,
         VOUCHER_ICON[brand] ? 'product_images/voucher/' + VOUCHER_ICON[brand] + '.svg' : null,
-        'product_images/testing.png'
-    ].filter(Boolean);
+        'product_images/default-card.webp'
+    ].filter((v, i, arr) => Boolean(v) && arr.indexOf(v) === i);
 }
 function nextVoucherImage(img) {
     let rest = [];
