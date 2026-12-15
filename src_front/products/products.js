@@ -12,7 +12,15 @@ const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({
 /* ---------- automatic images ---------- */
 const IMG_DIR = '../product_images/';
 const imageFor = product => {
-    const src = (product && product.img) || `${(product && product.id) || 'product'}.png`;
+    if (typeof resolveProductImage === 'function') {
+        return resolveProductImage(
+            product && product.img,
+            product && product.name,
+            product && product.brand,
+            '../'
+        );
+    }
+    const src = (product && product.img) || `${(product && product.id) || 'default-card'}.webp`;
     if (/^(https?:|data:|\/|\.\.\/)/i.test(src)) return src;
     return src.startsWith('product_images/') ? '../' + src : IMG_DIR + src;
 };
@@ -95,6 +103,7 @@ function toProduct(product) {
         id: String(product.id),
         productId: product.id,
         name: product.title || 'Untitled product',
+        brand: product.brand || '',
         category: (product.category && product.category.name) || 'Other',
         rating: feedback.rating,
         reviewCount: feedback.reviewCount,
