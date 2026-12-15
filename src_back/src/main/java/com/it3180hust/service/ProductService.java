@@ -7,13 +7,14 @@ import org.springframework.data.domain.Page;
 import com.it3180hust.exception.ProductException;
 import com.it3180hust.model.Product;
 import com.it3180hust.request.CreateProductRequest;
+import com.it3180hust.request.UpdateProductRequest;
 
 public interface ProductService {
     public Product createProduct(CreateProductRequest req);
 
     public String deleteProduct(Long productId) throws ProductException;
 
-    public Product updateProduct(Long productId, Product req) throws ProductException;
+    public Product updateProduct(Long productId, UpdateProductRequest req) throws ProductException;
 
     public Product findProductById(Long id) throws ProductException;
 

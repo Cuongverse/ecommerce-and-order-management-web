@@ -131,7 +131,6 @@
         <label class="full">Description <textarea name="description"></textarea></label>
         <label class="full">Image (file name in product_images/, or a full link) <input name="imageUrl" placeholder="steam.webp" required></label>
         <label>Brand <input name="brand"></label>
-        <label>Color <input name="color"></label>
         <label>Price <input name="price" type="number" min="0" step="1" required></label>
         <label>Price after discount <input name="discountedPrice" type="number" min="0" step="1"></label>
         <label>Discount % <input name="discountedPercent" type="number" min="0" max="100" step="1"></label>
@@ -204,6 +203,7 @@ let orders = [];
 let products = [];
 let filter = 'ALL';
 let editing = null;            // the product being edited, or null when creating
+let ordersLoaded = false;
 let productsLoaded = false;
 
 function showState(html) {
@@ -213,11 +213,28 @@ function showState(html) {
 }
 function say(msg) { $('#ad-msg').textContent = msg || ''; }
 
+let toastTimer = null;
+function notify(msg, type = 'ok') {
+    let el = $('#ad-toast');
+    if (!el) {
+        el = document.createElement('div');
+        el.id = 'ad-toast';
+        el.className = 'ad-toast';
+        el.setAttribute('role', 'status');
+        el.setAttribute('aria-live', 'polite');
+        document.body.appendChild(el);
+    }
+    el.textContent = msg;
+    el.className = 'ad-toast ' + (type === 'err' ? 'err' : 'ok') + ' show';
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('show'), 4500);
+}
+
 // backend answers 403 when the account is not an admin
 function handleError(err) {
     if (err.status === 403) {
         showState(`<p>This page needs an admin account.</p>
-                   <a class="ct-btn primary" href="Auth.html?next=${encodeURIComponent(location.href)}" id="relogin">Log in as admin</a>`);
+                   <a class="ct-btn primary" href="Auth.html?relogin=1&next=${encodeURIComponent(location.href)}" id="relogin">Log in as admin</a>`);
         $('#relogin').addEventListener('click', () => Auth.clear());
     } else {
         say(err.message);
@@ -324,8 +341,9 @@ const ACTION = {
 };
 
 async function loadOrders() {
-    orders = await apiFetch('/api/admin/orders');
-    orders.sort((a, b) => b.id - a.id);
+    const res = await apiFetch('/api/admin/orders');
+    orders = Array.isArray(res) ? res.sort((a, b) => b.id - a.id) : [];
+    ordersLoaded = true;
     renderOrders();
 }
 
@@ -378,6 +396,7 @@ $('#ad-orders').addEventListener('click', async e => {
     try {
         const [method, path] = ACTION[act];
         await apiFetch(`/api/admin/orders/${btn.dataset.id}/${path}`, { method });
+        dashboardLoaded = false;
         await loadOrders();
     } catch (err) {
         handleError(err);
@@ -393,8 +412,8 @@ $('#ad-orders').addEventListener('click', async e => {
    DELETE /api/admin/products/{id}/delete
    ===================================================== */
 async function loadProducts() {
-    products = await apiFetch('/api/admin/products/all');
-    products.sort((a, b) => b.id - a.id);
+    const res = await apiFetch('/api/admin/products/all');
+    products = Array.isArray(res) ? res.sort((a, b) => b.id - a.id) : [];
     productsLoaded = true;
     renderProducts();
 }
@@ -431,6 +450,8 @@ const priceInput = form.elements.namedItem('price');
 const dpInput = form.elements.namedItem('discountedPrice');
 const pctInput = form.elements.namedItem('discountedPercent');
 
+let lastDiscountSource = 'dp';
+
 function syncFromPercent() {
     const price = Number(priceInput.value);
     if (!price || price <= 0 || pctInput.value === '') return;
@@ -445,15 +466,16 @@ function syncFromDiscountedPrice() {
     pctInput.value = Math.max(0, Math.min(100, Math.round((1 - dp / price) * 100)));
 }
 
-pctInput.addEventListener('input', syncFromPercent);
-dpInput.addEventListener('input', syncFromDiscountedPrice);
+pctInput.addEventListener('input', () => { lastDiscountSource = 'pct'; syncFromPercent(); });
+dpInput.addEventListener('input', () => { lastDiscountSource = 'dp'; syncFromDiscountedPrice(); });
 priceInput.addEventListener('input', () => {
-    if (pctInput.value !== '') syncFromPercent();
+    if (lastDiscountSource === 'pct' && pctInput.value !== '') syncFromPercent();
     else if (dpInput.value !== '') syncFromDiscountedPrice();
 });
 
 function openDialog(product) {
     editing = product;
+    lastDiscountSource = 'dp';
     form.reset();
     $('#ad-form-msg').textContent = '';
     $('#ad-dialog-title').textContent = product ? 'Edit product' : 'New product';
@@ -495,11 +517,12 @@ form.addEventListener('submit', async e => {
     }
 
     const calculatedPercent = Math.round((1 - discountedPrice / price) * 100);
-    const discountedPercent = f.discountedPercent === '' ? calculatedPercent : Number(f.discountedPercent);
-    if (!Number.isInteger(discountedPercent) || discountedPercent < 0 || discountedPercent > 100 || discountedPercent !== calculatedPercent) {
-        msg.textContent = `Discount % must be between 0 and 100 and match the prices (${calculatedPercent}%).`;
+    const enteredPercent = f.discountedPercent === '' ? calculatedPercent : Number(f.discountedPercent);
+    if (!Number.isFinite(enteredPercent) || enteredPercent < 0 || enteredPercent > 100) {
+        msg.textContent = 'Discount % must be between 0 and 100.';
         return;
     }
+    const discountedPercent = calculatedPercent;
 
     const quantity = f.quantity === '' ? 0 : Number(f.quantity);
     if (!Number.isInteger(quantity) || quantity < 0) {
@@ -521,10 +544,9 @@ form.addEventListener('submit', async e => {
     $('#ad-save').disabled = true;
     try {
         if (editing) {
-            // the update replaces every number we send, so numRatings is sent back unchanged
             await apiFetch(`/api/admin/products/${editing.id}/update`, {
                 method: 'PUT',
-                body: { ...common, sizes: editing.sizes || [], numRatings: editing.numRatings || 0 },
+                body: common,
             });
         } else {
             if (!f.topLevelCategory.trim() || !f.secondLevelCategory.trim() || !f.thirdLevelCategory.trim()) {
@@ -564,11 +586,18 @@ $('#ad-products').addEventListener('click', async e => {
 
     if (!confirm(`Delete "${product.title}"?`)) return;
     say('');
+    btn.disabled = true;
     try {
         await apiFetch(`/api/admin/products/${product.id}/delete`, { method: 'DELETE' });
         await loadProducts();
+        notify(`Deleted "${product.title}" successfully.`, 'ok');
     } catch (err) {
-        handleError(err);
+        btn.disabled = false;
+        const reason = /foreign key constraint/i.test(err.message || '')
+            ? 'Cannot delete this product because it is linked to existing orders or carts.'
+            : (err.message || 'Delete failed.');
+        notify(`Failed to delete "${product.title}": ${reason}`, 'err');
+        handleError(err.status === 403 ? err : { message: reason });
     }
 });
 
@@ -582,6 +611,9 @@ document.querySelectorAll('.ad-tab').forEach(tab => tab.addEventListener('click'
     if (tab.dataset.tab === 'dashboard' && !dashboardLoaded) {
         try { await loadDashboard(); } catch (err) { handleError(err); }
     }
+    if (tab.dataset.tab === 'orders' && !ordersLoaded) {
+        try { await loadOrders(); } catch (err) { handleError(err); }
+    }
     if (tab.dataset.tab === 'products' && !productsLoaded) {
         try { await loadProducts(); } catch (err) { handleError(err); }
     }
@@ -594,7 +626,8 @@ document.querySelectorAll('.ad-tab').forEach(tab => tab.addEventListener('click'
         return;
     }
     try {
-        await loadOrders();
+        await loadDashboard();
+        if (!dashboardLoaded) return;
     } catch (err) {
         if (err.status === 403) { handleError(err); return; }
         showState(`<p class="ct-error">${esc(err.message)}</p>`);
@@ -602,7 +635,6 @@ document.querySelectorAll('.ad-tab').forEach(tab => tab.addEventListener('click'
     }
     $('#ct-state').hidden = true;
     $('#ad-app').hidden = false;
-    loadDashboard().catch(handleError);
 })();
 </script>
 </body>

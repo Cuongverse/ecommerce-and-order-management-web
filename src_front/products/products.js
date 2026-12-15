@@ -299,7 +299,7 @@ function initPage(product) {
         $('#pp-qty').textContent = state.qty;
         $('#pp-selected').textContent = `Selected: ${variant.label}`;
         $('#pp-orig').textContent = money(original);
-        $('#pp-save').textContent = money(original - total);
+        $('#pp-save').textContent = money(Math.max(0, original - total));
         $('#pp-total').textContent = money(total);
         $('#pp-minus').disabled = Boolean(product.isDemo) || state.qty <= 1;
         $('#pp-plus').disabled = Boolean(product.isDemo) || outOfStock || state.qty >= maxQuantity;
@@ -324,62 +324,19 @@ function initPage(product) {
         const variant = product.variants[state.i];
         const requestedQuantity = state.qty;
         const size = variant.size || 'Standard';
-        let addedQuantity = 0;
         $('#pp-add').disabled = true;
         $('#pp-buy').disabled = true;
         try {
-            const cart = await apiFetch('/api/cart');
-            const cartItems = Array.isArray(cart && cart.cartItems) ? cart.cartItems : [];
-            const existing = cartItems.find(item =>
-                String(item.product && item.product.id) === String(product.productId) &&
-                String(item.size || '') === size
-            );
-            const currentQuantity = existing ? Number(existing.quantity) || 0 : 0;
-            const available = Number(variant.stockQuantity);
-            if (Number.isFinite(available) && currentQuantity + requestedQuantity > available) {
-                throw new Error(`Only ${Math.max(0, available - currentQuantity)} more unit(s) of this option are available.`);
-            }
-
-            if (existing) {
-                // Updating an existing line uses CartItemService and avoids a
-                // backend CartService branch that currently has an uninjected repository.
-                await apiFetch('/api/cart_items/update/' + existing.id, {
-                    method: 'PUT', body: { quantity: currentQuantity + requestedQuantity, size }
-                });
-                addedQuantity = requestedQuantity;
-            } else {
-                // The backend's create-item service currently initializes a new line at quantity 1.
-                // Create it once, then use the dedicated update endpoint for the remaining quantity.
-                await apiFetch('/api/cart/add', {
-                    method: 'PUT', body: { productId: product.productId, size, quantity: 1 }
-                });
-                addedQuantity = 1;
-
-                if (requestedQuantity > 1) {
-                    const refreshedCart = await apiFetch('/api/cart');
-                    const created = (refreshedCart.cartItems || []).find(item =>
-                        String(item.product && item.product.id) === String(product.productId) &&
-                        String(item.size || '') === size
-                    );
-                    if (!created) throw new Error('The cart item was created, but the frontend could not find it to set the requested quantity.');
-                    await apiFetch('/api/cart_items/update/' + created.id, {
-                        method: 'PUT', body: { quantity: requestedQuantity, size }
-                    });
-                    addedQuantity = requestedQuantity;
-                }
-            }
+            await apiFetch('/api/cart/add', {
+                method: 'PUT', body: { productId: product.productId, size, quantity: requestedQuantity }
+            });
 
             if (goToCart) {
                 window.location.href = ROOT + 'Cart.html';
                 return;
             }
-            toast('Added ' + addedQuantity + (addedQuantity === 1 ? ' item' : ' items') + ' to cart ✓');
+            toast('Added ' + requestedQuantity + (requestedQuantity === 1 ? ' item' : ' items') + ' to cart ✓');
         } catch (error) {
-            if (addedQuantity > 0) {
-                toast(`Added ${addedQuantity} of ${requestedQuantity}. Opening cart to review.`);
-                window.setTimeout(() => { window.location.href = ROOT + 'Cart.html'; }, 900);
-                return;
-            }
             toast(error.message);
         }
         updateTotals();
@@ -632,16 +589,25 @@ function renderReviewForm(product) {
             }
 
             button.disabled = true;
+            let ratingSaved = false;
             try {
-                if (picked) await apiFetch('/api/ratings/create', {
-                    method: 'POST', body: { productId: product.productId, rating: picked }
-                });
+                if (picked) {
+                    await apiFetch('/api/ratings/create', {
+                        method: 'POST', body: { productId: product.productId, rating: picked }
+                    });
+                    ratingSaved = true;
+                }
                 if (reviewText) await apiFetch('/api/reviews/create', {
                     method: 'POST', body: { productId: product.productId, review: reviewText }
                 });
                 await refreshFeedback(product);
                 toast(editing ? 'Review updated ✓' : 'Thanks for your feedback ✓');
             } catch (error) {
+                if (ratingSaved) {
+                    await refreshFeedback(product);
+                    toast('Star rating saved, but review failed: ' + error.message);
+                    return;
+                }
                 message.textContent = error.message;
                 button.disabled = false;
             }

@@ -196,6 +196,11 @@ async function selectOrder(id) {
         const pay = o.paymentDetails || o.paymenDetails || {};                // (sic) that is how the backend spells it
         const original = o.totalPrice || 0;
         const total = orderTotal(o);
+        const statusNorm = norm(o.orderStatus);
+        const payStatus = String(pay.status || '').toUpperCase();
+        const payMethod = String(pay.paymentMethod || '').toUpperCase();
+        const canPayVnpay = statusNorm === 'PENDING' && payStatus !== 'COMPLETED';
+        const canCancel = statusNorm === 'PENDING';
 
         box.innerHTML = `
             <div class="od-detail-head"><h3>Order #${o.id}</h3>${badge(o.orderStatus)}</div>
@@ -227,11 +232,57 @@ async function selectOrder(id) {
 
             <div class="od-section">
                 <div class="ct-row"><span>Placed on</span><span>${esc(fmt(o.orderDate || o.createdAt))}</span></div>
-                ${pay.status ? `<div class="ct-row"><span>Payment</span><span>${esc(pay.status)}</span></div>` : ''}
+                ${payMethod ? `<div class="ct-row"><span>Payment method</span><span>${esc(payMethod)}</span></div>` : ''}
+                ${pay.status ? `<div class="ct-row"><span>Payment status</span><span>${esc(pay.status)}</span></div>` : ''}
                 <div class="ct-row"><span>Original price</span><span>${money(original)}</span></div>
                 <div class="ct-row"><span>Discount</span><span>${money(Math.max(0, original - total))}</span></div>
                 <div class="ct-row ct-total"><span>Total</span><span>${money(total)}</span></div>
+                ${(canPayVnpay || canCancel) ? `
+                <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:16px;">
+                    ${canPayVnpay ? `<button type="button" class="ct-btn primary" id="od-pay-now" style="width:auto;padding:10px 22px;">Pay now with VNPay</button>` : ''}
+                    ${canCancel ? `<button type="button" class="ct-btn" id="od-cancel-btn" style="width:auto;padding:10px 22px;background:rgba(255,82,59,0.22);color:#ff7a6b;">Cancel order</button>` : ''}
+                </div>
+                <p class="ct-error" id="od-action-msg" role="alert"></p>` : ''}
             </div>`;
+
+        const payBtn = $('#od-pay-now');
+        if (payBtn) payBtn.addEventListener('click', async () => {
+            const msg = $('#od-action-msg');
+            msg.textContent = '';
+            payBtn.disabled = true;
+            payBtn.textContent = 'Redirecting to VNPay...';
+            try {
+                const res = await apiFetch('/api/payment/create-payment-url?orderId=' + encodeURIComponent(o.id));
+                const url = typeof res === 'string'
+                    ? res.trim()
+                    : String((res && (res.paymentUrl || res.url || res.data)) || '').trim();
+                if (!/^https?:\/\//i.test(url)) throw new Error('The server did not return a valid VNPay payment link.');
+                window.location.href = url;
+            } catch (err) {
+                msg.textContent = err.message;
+                payBtn.disabled = false;
+                payBtn.textContent = 'Pay now with VNPay';
+            }
+        });
+
+        const cancelBtn = $('#od-cancel-btn');
+        if (cancelBtn) cancelBtn.addEventListener('click', async () => {
+            if (!confirm(`Cancel Order #${o.id}?`)) return;
+            const msg = $('#od-action-msg');
+            msg.textContent = '';
+            cancelBtn.disabled = true;
+            try {
+                await apiFetch(`/api/orders/${encodeURIComponent(o.id)}/cancel`, { method: 'PUT' });
+                const fresh = await apiFetch('/api/orders/user');
+                orders = Array.isArray(fresh) ? fresh.sort((x, y) => y.id - x.id) : [];
+                renderDash();
+                renderList();
+                await selectOrder(o.id);
+            } catch (err) {
+                msg.textContent = err.message;
+                cancelBtn.disabled = false;
+            }
+        });
     } catch (err) {
         box.innerHTML = `<p class="ct-error">${esc(err.message)}</p>`;
     }
@@ -250,8 +301,8 @@ $('#od-list').addEventListener('click', e => {
         return;
     }
     try {
-        orders = await apiFetch('/api/orders/user');
-        orders.sort((a, b) => b.id - a.id);              // newest first
+        const res = await apiFetch('/api/orders/user');
+        orders = Array.isArray(res) ? res.sort((a, b) => b.id - a.id) : [];              // newest first
     } catch (err) {
         showState(`<p class="ct-error">${esc(err.message)}</p>`);
         return;

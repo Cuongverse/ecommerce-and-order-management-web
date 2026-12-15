@@ -167,7 +167,7 @@ async function init() {
         const original = items.reduce((s, i) => s + lineOriginal(i), 0);
         const total = items.reduce((s, i) => s + lineTotal(i), 0);
         $('#ct-orig').textContent = money(original);
-        $('#ct-save').textContent = money(original - total);
+        $('#ct-save').textContent = money(Math.max(0, original - total));
         $('#ct-total').textContent = money(total);
 
         $('#ct-state').hidden = true;
@@ -177,37 +177,44 @@ async function init() {
     }
 }
 
+let pendingVnpayOrderId = null;
+
 $('#ct-form').addEventListener('submit', async e => {
     e.preventDefault();
     const msg = $('#ct-msg');
     const button = $('#ct-place');
     msg.textContent = '';
 
+    const method = (document.querySelector('input[name="paymentMethod"]:checked') || {}).value || 'COD';
+
     // field names match the backend Address: firstName, lastName, streetAddress, city, province, zipCode, mobile
     const address = Object.fromEntries(new FormData(e.target));
     for (const k in address) address[k] = address[k].trim();
 
-    if (Object.values(address).some(v => !v)) {
+    if (!pendingVnpayOrderId && Object.values(address).some(v => !v)) {
         msg.textContent = 'Please fill in every field.';
         return;
     }
 
-    const method = (document.querySelector('input[name="paymentMethod"]:checked') || {}).value || 'COD';
-
     button.disabled = true;
     button.textContent = method === 'VNPAY' ? 'Redirecting to VNPay...' : 'Placing order...';
-    let order = null;
+    let orderId = pendingVnpayOrderId;
     try {
-        // 1) create the order (both methods)
-        order = await apiFetch('/api/orders', { method: 'POST', body: address });
-
-        if (method === 'COD') {
-            location.href = 'Orders.html';
-            return;
+        // 1) create the order once (skipped on retry if already created)
+        if (!orderId) {
+            const order = await apiFetch('/api/orders?paymentMethod=' + encodeURIComponent(method), {
+                method: 'POST',
+                body: address
+            });
+            orderId = order && order.id;
+            if (method === 'COD') {
+                location.href = 'Orders.html';
+                return;
+            }
+            pendingVnpayOrderId = orderId;
         }
 
         // 2) VNPay: ask the backend for the payment URL of this order
-        const orderId = order && order.id;
         if (!orderId) throw new Error('The order was created but the server did not return its id.');
         const result = await apiFetch('/api/payment/create-payment-url?orderId=' + encodeURIComponent(orderId));
         const paymentUrl = typeof result === 'string'
@@ -218,11 +225,11 @@ $('#ct-form').addEventListener('submit', async e => {
         // 3) hand the user over to the VNPay gateway
         window.location.href = paymentUrl;
     } catch (err) {
-        msg.textContent = order && order.id && method === 'VNPAY'
-            ? 'Order #' + order.id + ' was created, but we could not open VNPay: ' + err.message + ' You can find it in My Orders.'
+        msg.textContent = orderId && method === 'VNPAY'
+            ? 'Order #' + orderId + ' was created, but we could not open VNPay: ' + err.message + ' Click below to retry or open My Orders.'
             : err.message;
         button.disabled = false;
-        button.textContent = 'Place order';
+        button.textContent = pendingVnpayOrderId ? 'Retry VNPay payment' : 'Place order';
     }
 });
 

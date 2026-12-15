@@ -213,6 +213,22 @@
             cartButton.addEventListener('click', () => { window.location.href = ROOT + 'Cart.html'; });
         }
 
+        // Hide non-functional placeholder Balance button across navbars
+        const balanceButton = document.querySelector('.icon-btn[aria-label="Balance"]');
+        if (balanceButton) balanceButton.hidden = true;
+
+        // Wire search box on non-home pages to navigate to site.html?q=...
+        const searchInput = document.querySelector('.search-box input');
+        if (searchInput && !document.getElementById('product-grid')) {
+            searchInput.addEventListener('keydown', event => {
+                if (event.key !== 'Enter') return;
+                event.preventDefault();
+                const q = searchInput.value.trim();
+                const query = q ? '?q=' + encodeURIComponent(q) : '';
+                window.location.href = ROOT + 'site.html' + query + '#featured';
+            });
+        }
+
         if (!Auth.isAdmin()) {
             document.querySelectorAll('nav a[href$="Admin.html"], nav a[href$="admin.html"]').forEach(link => {
                 const item = link.closest('li');
