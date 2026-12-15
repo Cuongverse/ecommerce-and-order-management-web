@@ -191,6 +191,55 @@
 .ct-mini b{ color: #fff; font-weight: 500; }
 .ct-mini span:last-child{ color: #ffc107; white-space: nowrap; }
 
+/* ---------- checkout: left column + payment method ---------- */
+.ct-left{ display: flex; flex-direction: column; gap: 24px; min-width: 0; }
+.ct-pay{ display: grid; gap: 12px; }
+.ct-pay-opt{
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 14px 18px;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: 18px;
+    background: #1e1b4b;
+    cursor: pointer;
+    transition: border-color 0.2s, background 0.2s;
+}
+.ct-pay-opt:hover{ background: #2c2870; }
+.ct-pay-opt:has(input:checked){ border-color: #ff523b; background: rgba(255, 82, 59, 0.1); }
+.ct-pay-opt input{ width: 18px; height: 18px; accent-color: #ff523b; flex-shrink: 0; }
+.ct-pay-body b{ display: block; color: #fff; font-size: 15px; font-weight: 500; }
+.ct-pay-body small{ display: block; margin-top: 3px; color: #8f8bb8; font-size: 13px; }
+
+/* ---------- payment result page ---------- */
+.pr-card{
+    max-width: 520px;
+    margin: 60px auto;
+    padding: 44px 32px;
+    text-align: center;
+    background: #27235f;
+    border-radius: 28px;
+}
+.pr-icon{
+    display: grid;
+    place-items: center;
+    width: 84px;
+    height: 84px;
+    margin: 0 auto 22px;
+    border-radius: 50%;
+    font-size: 42px;
+    font-weight: 700;
+}
+.pr-card.success .pr-icon{ background: rgba(45, 212, 167, 0.2); color: #2dd4a7; }
+.pr-card.failed .pr-icon{ background: rgba(255, 82, 59, 0.2); color: #ff7a6b; }
+.pr-card h1{ color: #fff; font-size: 26px; margin-bottom: 10px; }
+.pr-card p{ color: #c9c6ee; font-size: 15px; line-height: 1.6; }
+.pr-order{ margin-top: 14px; color: #ffc107 !important; font-weight: 600; }
+.pr-actions{ display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 30px; }
+.pr-actions .ct-btn{ display: inline-block; width: auto; padding: 12px 30px; text-decoration: none; }
+.pr-actions .ct-btn.ghost{ background: #4c4872; }
+.pr-actions .ct-btn.ghost:hover{ background: #5d5990; }
+
 /* compact footer for these pages */
 .ct-footer{ margin-top: 0; padding: 0 0 25px; }
 .ct-footer .footer-bottom{ margin-top: 0; padding-top: 25px; }

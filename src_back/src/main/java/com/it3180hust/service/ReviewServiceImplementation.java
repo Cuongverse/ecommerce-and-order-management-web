@@ -30,15 +30,26 @@ public class ReviewServiceImplementation implements ReviewService {
     @Override
     public Review createReview(ReviewRequest req, User user) throws ProductException {
         Product product = productService.findProductById(req.getProductId());
-        
+
+        // cập nhật review nếu như đã có review
+        List<Review> existingReviews = reviewRepository.findByUserIdAndProductId(user.getId(), product.getId());
+        if (!existingReviews.isEmpty()) {
+            Review existing = existingReviews.get(0);
+            existing.setReview(req.getReview());
+            existing.setCreatedAt(LocalDateTime.now());
+            if (existingReviews.size() > 1) {
+                reviewRepository.deleteAll(existingReviews.subList(1, existingReviews.size()));
+            }
+            return reviewRepository.save(existing);
+        }
+
         Review review = new Review();
         review.setReview(req.getReview());
         review.setUser(user);
         review.setProduct(product);
         review.setCreatedAt(LocalDateTime.now());
-        
-        Review savedReview = reviewRepository.save(review);
-        return savedReview;
+
+        return reviewRepository.save(review);
     }
 
     @Override

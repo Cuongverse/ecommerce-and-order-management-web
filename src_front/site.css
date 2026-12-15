@@ -27,23 +27,28 @@ body::before{
 .navbar{ /*for the logo and text to align*/
     display: flex; 
     align-items: center;
+    gap: 16px;
     padding: 20px 0;
 }
 
 nav{ /*for the text to take up the rest of the*/
     flex: 1; 
+    min-width: 0;
     text-align: center;
 }
 
 nav ul{
-    display: inline-block;
+    display: inline-flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    justify-content: center;
+    gap: 20px;
     list-style-type: none;
 }
 
 nav ul li{ /*space between the text of the li*/
-    display: inline-block;
-    margin-right: 20px;
-    font-size: 18px;
+    white-space: nowrap;
+    font-size: 17px;
 }
 
 a{
@@ -203,7 +208,7 @@ p{
     border: none;
     outline: none;
     background: transparent;
-    width: 180px;
+    width: clamp(120px, 12vw, 180px);
     font-size: 15px;
 }
 
@@ -810,3 +815,5 @@ body{
     .footer-col p{ margin: 0 auto; }
     .socials{ justify-content: center; }
 }
+/* header logo: logo.png is a square black line icon, so size it and make it white for the dark header */
+.logo img{ height: 140px; width: auto; display: block; margin-left: 40px; filter: invert(1); }  /* size + position of the header logo */

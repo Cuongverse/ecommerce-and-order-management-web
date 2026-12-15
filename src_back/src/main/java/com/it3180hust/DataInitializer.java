@@ -448,21 +448,61 @@ public class DataInitializer implements CommandLineRunner {
                 changed = true;
             }
 
+            if (product.getSizes() == null || product.getSizes().isEmpty()
+                    || product.getSizes().stream().anyMatch(s -> s.getName() != null && s.getName().toUpperCase().contains("USD"))) {
+                product.setSizes(buildSizes(product.getQuantity()));
+                changed = true;
+            }
+
             List<Sku> skus = product.getSkus();
             if (skus == null || skus.isEmpty() || skus.stream().anyMatch(s -> s.getQuantity() <= 0 || s.getProduct() == null)) {
-                if (skus != null) {
-                    skus.clear();
-                } else {
+                if (skus == null) {
                     skus = new ArrayList<>();
                     product.setSkus(skus);
+                } else {
+                    skus.clear();
                 }
                 skus.addAll(buildSkus(product, product.getQuantity()));
                 changed = true;
+            } else {
+                // Sync SKU tier prices in-place if they have legacy mismatched values (e.g. 200.000 VND priced at 500000)
+                double discountRatio = discountRatioFor(product);
+                for (Sku sku : skus) {
+                    Integer expectedBase = expectedTierPrice(sku.getTierName());
+                    if (expectedBase != null && sku.getPrice() != expectedBase) {
+                        sku.setPrice(expectedBase);
+                        sku.setDiscountedPrice(applyDiscount(expectedBase, discountRatio));
+                        changed = true;
+                    }
+                }
             }
             if (changed) {
                 productRepository.save(product);
             }
         }
+    }
+
+    private double discountRatioFor(Product product) {
+        if (product.getPrice() > 0 && product.getDiscountedPrice() > 0
+                && product.getDiscountedPrice() < product.getPrice()) {
+            return (double) product.getDiscountedPrice() / product.getPrice();
+        }
+        return 0.95;
+    }
+
+    private int applyDiscount(int basePrice, double ratio) {
+        int raw = (int) Math.round(basePrice * ratio);
+        int rounded = ((raw + 500) / 1000) * 1000;
+        return Math.max(1000, Math.min(basePrice, rounded));
+    }
+
+    private Integer expectedTierPrice(String tierName) {
+        if (tierName == null) return null;
+        String normalized = tierName.trim().toUpperCase();
+        if (normalized.equals("200.000 VND")) return 200000;
+        if (normalized.equals("500.000 VND")) return 500000;
+        if (normalized.equals("1.000.000 VND")) return 1000000;
+        return null;
     }
 
     private boolean isUnshippedOrder(String status) {
@@ -475,6 +515,7 @@ public class DataInitializer implements CommandLineRunner {
     private List<Sku> buildSkus(Product product, int totalQuantity){
         List<Sku> skus = new ArrayList<>();
         int tierQuantity = Math.max(1, totalQuantity / 4);
+        double discountRatio = discountRatioFor(product);
 
         String titleSlug = (product.getTitle() != null ? product.getTitle() : "DEFAULT")
                 .toUpperCase()
@@ -489,8 +530,8 @@ public class DataInitializer implements CommandLineRunner {
         sku1.setProduct(product);
         sku1.setSkuCode(titleSlug + "-200K");
         sku1.setTierName("200.000 VND");
-        sku1.setPrice(500000);
-        sku1.setDiscountedPrice(480000);
+        sku1.setPrice(200000);
+        sku1.setDiscountedPrice(applyDiscount(200000, discountRatio));
         sku1.setQuantity(tierQuantity);
         skus.add(sku1);
 
@@ -499,8 +540,8 @@ public class DataInitializer implements CommandLineRunner {
         sku2.setProduct(product);
         sku2.setSkuCode(titleSlug + "-500K");
         sku2.setTierName("500.000 VND");
-        sku2.setPrice(1250000);
-        sku2.setDiscountedPrice(1200000);
+        sku2.setPrice(500000);
+        sku2.setDiscountedPrice(applyDiscount(500000, discountRatio));
         sku2.setQuantity(tierQuantity);
         skus.add(sku2);
 
@@ -509,8 +550,8 @@ public class DataInitializer implements CommandLineRunner {
         sku3.setProduct(product);
         sku3.setSkuCode(titleSlug + "-1M");
         sku3.setTierName("1.000.000 VND");
-        sku3.setPrice(2500000);
-        sku3.setDiscountedPrice(2400000);
+        sku3.setPrice(1000000);
+        sku3.setDiscountedPrice(applyDiscount(1000000, discountRatio));
         sku3.setQuantity(tierQuantity);
         skus.add(sku3);
 

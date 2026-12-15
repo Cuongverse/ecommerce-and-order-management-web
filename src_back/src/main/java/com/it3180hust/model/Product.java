@@ -280,4 +280,32 @@ public class Product {
     public void setSkus(List<Sku> skus) {
         this.skus = skus;
     }
+
+    public Sku findSkuBySize(String size) {
+        if (size == null || size.isBlank() || skus == null) {
+            return null;
+        }
+        String target = size.trim();
+        for (Sku sku : skus) {
+            if (sku != null && ((sku.getTierName() != null && sku.getTierName().equalsIgnoreCase(target))
+                    || (sku.getSkuCode() != null && sku.getSkuCode().equalsIgnoreCase(target)))) {
+                return sku;
+            }
+        }
+        return null;
+    }
+
+    public int getUnitPriceForSize(String size) {
+        Sku sku = findSkuBySize(size);
+        return (sku != null && sku.getPrice() > 0) ? sku.getPrice() : this.price;
+    }
+
+    public int getUnitDiscountedPriceForSize(String size) {
+        Sku sku = findSkuBySize(size);
+        if (sku != null) {
+            if (sku.getDiscountedPrice() > 0) return sku.getDiscountedPrice();
+            if (sku.getPrice() > 0) return sku.getPrice();
+        }
+        return this.discountedPrice > 0 ? this.discountedPrice : this.price;
+    }
 }

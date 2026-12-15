@@ -60,10 +60,9 @@ public class CartServiceImplementation implements CartService {
             cartItem.setCart(cart);
             cartItem.setUserId(userId);
             cartItem.setQuantity(req.getQuantity());
-
-            int price = req.getQuantity()*product.getDiscountedPrice();
-            cartItem.setPrice(price);
             cartItem.setSize(req.getSize());
+            cartItem.setPrice(req.getQuantity() * product.getUnitPriceForSize(req.getSize()));
+            cartItem.setDiscountedPrice(req.getQuantity() * product.getUnitDiscountedPriceForSize(req.getSize()));
 
             CartItem createdCartItem = cartItemService.createCartItem(cartItem);
             if (cart.getCartItems() == null) {
@@ -74,8 +73,8 @@ public class CartServiceImplementation implements CartService {
         }
         else{
             isPresent.setQuantity(isPresent.getQuantity() + req.getQuantity());
-            isPresent.setPrice(isPresent.getQuantity() * product.getPrice());
-            isPresent.setDiscountedPrice(isPresent.getQuantity() * product.getDiscountedPrice());
+            isPresent.setPrice(isPresent.getQuantity() * product.getUnitPriceForSize(isPresent.getSize()));
+            isPresent.setDiscountedPrice(isPresent.getQuantity() * product.getUnitDiscountedPriceForSize(isPresent.getSize()));
             cartItemRepository.save(isPresent);
         }
 
