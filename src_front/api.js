@@ -19,6 +19,62 @@ const MOCK_MODE = false;
 // folder that api.js lives in, so links work from any page (also from /products/)
 const ROOT = new URL(".", document.currentScript.src).href;
 
+/* ---------- shared WebP product image resolver ---------- */
+const DEFAULT_PRODUCT_IMAGE = "product_images/default-card.webp";
+const LEGACY_PLACEHOLDER_PATTERNS = [
+    /testing\.png$/i,
+    /voucher images\.png$/i,
+    /images\.unsplash\.com\/photo-(1542751371-adc38448a05e|1511512578047-dfb367046420|1521572267360-ee0c2909d518|1525966222134-fcfa99b8ae77|1542291026-7eec264c27ff)/i,
+    /(^|\/)(Pubg\.jpg|Genshin Impact\.webp|Minecraft\.png|Mobile Legend\.webp|Valorant\.webp|Free Fire\.webp|Nitendo\.webp|Xbox\.webp|PlayStation\.webp|Steam\.webp|Roblox\.webp)$/,
+];
+const PRODUCT_IMAGE_RULES = [
+    { keys: ["minecraft dungeons"], file: "minecraft-dungeons.webp" },
+    { keys: ["minecraft"], file: "minecraft.webp" },
+    { keys: ["pubg"], file: "pubg.webp" },
+    { keys: ["genshin", "genesis crystal"], file: "genshin-impact.webp" },
+    { keys: ["steam"], file: "steam.webp" },
+    { keys: ["valorant", " vp"], file: "valorant.webp" },
+    { keys: ["roblox", "robux"], file: "roblox.webp" },
+    { keys: ["playstation", "psn"], file: "playstation.webp" },
+    { keys: ["xbox"], file: "xbox.webp" },
+    { keys: ["nintendo", "nitendo", "eshop"], file: "nintendo.webp" },
+    { keys: ["free fire"], file: "free-fire.webp" },
+    { keys: ["mobile legend"], file: "mobile-legends.webp" },
+    { keys: ["netflix"], file: "netflix.webp" },
+    { keys: ["spotify"], file: "spotify.webp" },
+    { keys: ["disney"], file: "disney-plus.webp" },
+    { keys: ["amazon"], file: "amazon.webp" },
+    { keys: ["google play", "google"], file: "google-play.webp" },
+    { keys: ["apple", "itunes"], file: "apple.webp" },
+    { keys: ["discord", "nitro"], file: "discord-nitro.webp" },
+    { keys: ["telegram"], file: "telegram-premium.webp" },
+    { keys: ["twitch"], file: "twitch.webp" },
+    { keys: ["microsoft", "office 365"], file: "microsoft-365.webp" },
+    { keys: ["adobe", "creative cloud"], file: "adobe-creative-cloud.webp" },
+    { keys: ["nordvpn"], file: "nordvpn.webp" },
+    { keys: ["starbucks"], file: "voucher/starbucks.webp" },
+    { keys: ["kfc"], file: "voucher/kfc.webp" },
+    { keys: ["highlands"], file: "voucher/highlands-coffee.webp" },
+    { keys: ["grab"], file: "voucher/grab.webp" },
+    { keys: ["agoda"], file: "voucher/agoda.webp" },
+    { keys: ["traveloka"], file: "voucher/traveloka.webp" },
+    { keys: ["cgv"], file: "voucher/cgv-cinema.webp" },
+    { keys: ["lotte"], file: "voucher/lotte-cinema.webp" },
+    { keys: ["karaoke"], file: "voucher/karaoke.webp" },
+];
+
+function resolveProductImage(url, title, brand, prefix = "") {
+    const raw = String(url || "").trim();
+    const isLegacyOrMissing = !raw || LEGACY_PLACEHOLDER_PATTERNS.some(re => re.test(raw));
+    if (!isLegacyOrMissing) {
+        if (/^(https?:|data:|\/|\.\.\/)/i.test(raw)) return raw;
+        return raw.startsWith("product_images/") ? prefix + raw : prefix + "product_images/" + raw;
+    }
+    const haystack = `${title || ""} ${brand || ""} ${raw}`.toLowerCase();
+    const match = PRODUCT_IMAGE_RULES.find(rule => rule.keys.some(k => haystack.includes(k)));
+    return prefix + (match ? "product_images/" + match.file : DEFAULT_PRODUCT_IMAGE);
+}
+
 /* ---------- token storage ---------- */
 const Auth = {
     getToken()  { return localStorage.getItem(TOKEN_KEY); },
@@ -160,19 +216,19 @@ function mockSeed() {
     const me = { id: 1, firstName: "Demo", lastName: "Customer", email: "demo@giftcard.com" };
     const lan = { id: 2, firstName: "Lan", lastName: "Pham", email: "lan@example.com" };
 
-    const mk = (id, title, price, disc, cat, desc, sizes) => ({
+    const mk = (id, title, price, disc, cat, desc, sizes, imageUrl) => ({
         id, title, description: desc, price, discountedPrice: disc,
         discountedPercent: Math.round((1 - disc / price) * 100), quantity: 50,
-        brand: title.split(" ")[0], color: "", sizes, imageUrl: "", numRatings: 0,
+        brand: title.split(" ")[0], color: "", sizes, imageUrl: imageUrl || resolveProductImage("", title), numRatings: 0,
         category: { name: cat }, ratings: [], reviews: [],
     });
     const products = [
-        mk(1, "Netflix Gift Card", 625000, 612500, "Streaming", "Redeem on netflix.com/redeem to add credit.\nCredit is applied to your next bill.", [{ name: "625,000 VND", quantity: 20 }, { name: "1,250,000 VND", quantity: 10 }]),
-        mk(2, "Spotify Premium Card", 250000, 250000, "Streaming", "Add Premium time to your Spotify account.", []),
-        mk(3, "Steam Wallet Card - VND", 200000, 190000, "Gaming", "Vietnam-region Steam wallet codes, delivered instantly.", [{ name: "200,000 VND", quantity: 30 }, { name: "500,000 VND", quantity: 0 }]),
-        mk(4, "Amazon Gift Card", 2500000, 2425000, "Shopping", "Use on Amazon for millions of items.", []),
-        mk(5, "PlayStation Store Card", 1500000, 1375000, "Gaming", "Top up your PlayStation wallet.", []),
-        mk(6, "Starbucks Voucher", 375000, 300000, "Food & Drink", "Valid at all Starbucks stores.", []),
+        mk(1, "Netflix Gift Card", 625000, 612500, "Streaming", "Redeem on netflix.com/redeem to add credit.\nCredit is applied to your next bill.", [{ name: "625,000 VND", quantity: 20 }, { name: "1,250,000 VND", quantity: 10 }], "product_images/netflix.webp"),
+        mk(2, "Spotify Premium Card", 250000, 250000, "Streaming", "Add Premium time to your Spotify account.", [], "product_images/spotify.webp"),
+        mk(3, "Steam Wallet Card - VND", 200000, 190000, "Gaming", "Vietnam-region Steam wallet codes, delivered instantly.", [{ name: "200,000 VND", quantity: 30 }, { name: "500,000 VND", quantity: 0 }], "product_images/steam.webp"),
+        mk(4, "Amazon Gift Card", 2500000, 2425000, "Shopping", "Use on Amazon for millions of items.", [], "product_images/amazon.webp"),
+        mk(5, "PlayStation Store Card", 1500000, 1375000, "Gaming", "Top up your PlayStation wallet.", [], "product_images/playstation.webp"),
+        mk(6, "Starbucks Voucher", 375000, 300000, "Food & Drink", "Valid at all Starbucks stores.", [], "product_images/voucher/starbucks.webp"),
     ];
     products[0].ratings = [{ id: 1, user: me, rating: 5 }, { id: 2, user: lan, rating: 4 }];
     products[0].numRatings = 2;
