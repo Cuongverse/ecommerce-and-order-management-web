@@ -18,7 +18,7 @@
     <div class="container">
         <div class="navbar">
             <div class="logo">
-                <a href="site.html"><img src="header_images/logo.png" width="250px" alt="GiftCards"></a>
+                <a href="site.html"><img src="header_images/logo.png" alt="GiftCards"></a>
             </div>
             <nav>
                 <ul>
@@ -103,8 +103,11 @@ const esc = s => String(s).replace(/[&<>"']/g, c => (
 ));
 
 // full link as-is, or a file name (with or without the product_images/ folder in front)
-const imageFor = url => {
-    if (!url) return 'product_images/testing.png';
+const imageFor = (url, product) => {
+    if (typeof resolveProductImage === 'function') {
+        return resolveProductImage(url, product && product.title, product && product.brand);
+    }
+    if (!url) return 'product_images/default-card.webp';
     if (/^(https?:|data:|\/)/.test(url)) return url;
     return url.startsWith('product_images/') ? url : 'product_images/' + url;
 };
@@ -205,7 +208,7 @@ async function selectOrder(id) {
                     const line = i.discountedPrice > 0 ? i.discountedPrice : (i.price || 0);
                     return `
                     <div class="od-line">
-                        <img src="${esc(imageFor(p.imageUrl))}" alt="" onerror="this.onerror=null;this.src='product_images/testing.png'">
+                        <img src="${esc(imageFor(p.imageUrl, p))}" alt="${esc(p.title || '')}" onerror="this.onerror=null;this.src='product_images/default-card.webp'">
                         <div>${esc(p.title || 'Product')}<small>${i.size ? esc(i.size) + ' · ' : ''}Qty ${i.quantity}</small></div>
                         <span>${money(line)}</span>
                     </div>`;

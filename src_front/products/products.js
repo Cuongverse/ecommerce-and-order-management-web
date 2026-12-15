@@ -12,7 +12,15 @@ const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({
 /* ---------- automatic images ---------- */
 const IMG_DIR = '../product_images/';
 const imageFor = product => {
-    const src = (product && product.img) || `${(product && product.id) || 'product'}.png`;
+    if (typeof resolveProductImage === 'function') {
+        return resolveProductImage(
+            product && product.img,
+            product && product.name,
+            product && product.brand,
+            '../'
+        );
+    }
+    const src = (product && product.img) || `${(product && product.id) || 'default-card'}.webp`;
     if (/^(https?:|data:|\/|\.\.\/)/i.test(src)) return src;
     return src.startsWith('product_images/') ? '../' + src : IMG_DIR + src;
 };
@@ -72,36 +80,56 @@ function toProduct(product) {
     const discountedPrice = Number(product.discountedPrice) > 0 ? Number(product.discountedPrice) : basePrice;
     const oldPrice = basePrice > discountedPrice ? basePrice : undefined;
     const feedback = buildFeedback(product.ratings, product.reviews);
+    const skus = Array.isArray(product.skus) ? product.skus : [];
     const sizes = Array.isArray(product.sizes) ? product.sizes : [];
 
-    const variants = sizes.length
-        ? sizes.map(size => ({
-            label: `${product.title || 'Product'} - ${size.name || 'Standard'}`,
-            size: size.name || '',
-            price: discountedPrice,
-            old: oldPrice,
-            stockQuantity: Math.max(0, Math.min(Number(product.quantity) || 0, Number(size.quantity) || 0)),
-            stock: Math.min(Number(product.quantity) || 0, Number(size.quantity) || 0) > 0
-        }))
-        : [{
-            label: product.title || 'Product',
-            price: discountedPrice,
-            old: oldPrice,
-            stockQuantity: Math.max(0, Number(product.quantity) || 0),
-            stock: Number(product.quantity) > 0
-        }];
+    const variants = skus.length
+        ? [...skus]
+            .sort((a, b) => (Number(a.discountedPrice) || Number(a.price) || 0) - (Number(b.discountedPrice) || Number(b.price) || 0))
+            .map(sku => {
+                const skuBase = Number(sku.price) > 0 ? Number(sku.price) : basePrice;
+                const skuDisc = Number(sku.discountedPrice) > 0 ? Number(sku.discountedPrice) : skuBase;
+                const skuOld = skuBase > skuDisc ? skuBase : undefined;
+                const avail = Math.max(0, Math.min(Number(product.quantity) || 0, Number(sku.quantity) || 0));
+                return {
+                    label: `${product.title || 'Product'} - ${sku.tierName || 'Standard'}`,
+                    size: sku.tierName || '',
+                    price: skuDisc,
+                    old: skuOld,
+                    stockQuantity: avail,
+                    stock: avail > 0
+                };
+            })
+        : sizes.length
+            ? sizes.map(size => ({
+                label: `${product.title || 'Product'} - ${size.name || 'Standard'}`,
+                size: size.name || '',
+                price: discountedPrice,
+                old: oldPrice,
+                stockQuantity: Math.max(0, Math.min(Number(product.quantity) || 0, Number(size.quantity) || 0)),
+                stock: Math.min(Number(product.quantity) || 0, Number(size.quantity) || 0) > 0
+            }))
+            : [{
+                label: product.title || 'Product',
+                price: discountedPrice,
+                old: oldPrice,
+                stockQuantity: Math.max(0, Number(product.quantity) || 0),
+                stock: Number(product.quantity) > 0
+            }];
 
     return {
         id: String(product.id),
         productId: product.id,
         name: product.title || 'Untitled product',
+        brand: product.brand || '',
         category: (product.category && product.category.name) || 'Other',
         rating: feedback.rating,
         reviewCount: feedback.reviewCount,
         img: product.imageUrl || undefined,
         description: product.description ? String(product.description).split(/\n+/) : [],
         variants,
-        reviews: feedback.reviews
+        reviews: feedback.reviews,
+        ratingsByEmail: feedback.ratingsByEmail
     };
 }
 
@@ -416,21 +444,43 @@ function buildFeedback(ratings, reviews) {
     ratings = Array.isArray(ratings) ? ratings : [];
     reviews = Array.isArray(reviews) ? reviews : [];
     const byUser = {};
-    ratings.forEach(rating => { if (rating.user) byUser[rating.user.id] = rating.rating; });
+    const ratingsByEmail = {};
+    ratings.forEach(rating => {
+        if (rating.user) {
+            byUser[rating.user.id] = rating.rating;
+            const email = String(rating.user.email || '').trim().toLowerCase();
+            if (email) ratingsByEmail[email] = Number(rating.rating) || 0;
+        }
+    });
 
-    return {
-        rating: ratings.length ? ratings.reduce((sum, item) => sum + (Number(item.rating) || 0), 0) / ratings.length : 0,
-        reviewCount: ratings.length,
-        reviews: [...reviews].sort((a, b) => dateOf(b.createdAt) - dateOf(a.createdAt)).map(review => {
+    const seenUsers = new Set();
+    const dedupedReviews = [...reviews]
+        .sort((a, b) => dateOf(b.createdAt) - dateOf(a.createdAt))
+        .filter(review => {
+            const user = review.user || {};
+            const key = user.id != null ? 'id:' + user.id : (user.email ? 'em:' + String(user.email).trim().toLowerCase() : null);
+            if (!key) return true;
+            if (seenUsers.has(key)) return false;
+            seenUsers.add(key);
+            return true;
+        })
+        .map(review => {
             const user = review.user || {};
             const date = dateOf(review.createdAt);
             return {
                 user: ((user.firstName || '') + ' ' + (user.lastName || '')).trim() || 'Customer',
+                email: String(user.email || '').trim().toLowerCase(),
                 date: isNaN(date) || date.getTime() === 0 ? '' : date.toLocaleDateString('en-US', { dateStyle: 'medium' }),
                 rating: user.id != null ? byUser[user.id] : undefined,
                 text: review.review || ''
             };
-        })
+        });
+
+    return {
+        rating: ratings.length ? ratings.reduce((sum, item) => sum + (Number(item.rating) || 0), 0) / ratings.length : 0,
+        reviewCount: ratings.length,
+        reviews: dedupedReviews,
+        ratingsByEmail
     };
 }
 
@@ -505,6 +555,8 @@ function renderReviewForm(product) {
             .rf-msg{ min-height:18px; margin:6px 4px; color:#ff7a6b; font-size:13px; }
             .rf-btn{ padding:10px 26px; border:none; border-radius:30px; background:#ff523b; color:#fff; font-family:inherit; font-size:14px; cursor:pointer; }
             .rf-btn:disabled{ opacity:.5; cursor:wait; }
+            .rf-btn.ghost{ background:#4c4872; margin-left:8px; }
+            .rf-existing{ display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:18px; padding:12px 16px; border-radius:16px; background:rgba(255,255,255,.06); font-size:14px; color:#c9c6ee; }
             .rf-note{ margin-bottom:18px; font-size:14px; }
             .rf-note a{ color:#6f93ff; }`;
         document.head.appendChild(style);
@@ -520,54 +572,85 @@ function renderReviewForm(product) {
         return;
     }
 
-    box.innerHTML = `
-        <form class="rf" novalidate>
-            <div class="rf-stars" role="group" aria-label="Your rating">
-                ${[1, 2, 3, 4, 5].map(number => `<button type="button" data-v="${number}" aria-label="${number} star${number > 1 ? 's' : ''}">★</button>`).join('')}
-            </div>
-            <textarea name="review" rows="3" minlength="10" maxlength="200" placeholder="Write a review (10–200 characters; optional when rating with stars)"></textarea>
-            <p class="rf-msg" role="alert"></p>
-            <button type="submit" class="rf-btn">Submit</button>
-        </form>`;
+    const myEmail = Auth.emailFromToken().trim().toLowerCase();
+    const myReview = myEmail ? (product.reviews || []).find(r => r.email === myEmail) : null;
+    const myRating = myEmail && product.ratingsByEmail ? (Number(product.ratingsByEmail[myEmail]) || 0) : (myReview && Number(myReview.rating) || 0);
+    const hasExisting = Boolean(myReview || myRating);
 
-    const form = box.querySelector('form');
-    const stars = form.querySelectorAll('.rf-stars button');
-    let picked = 0;
+    function showExistingNotice() {
+        box.innerHTML = `
+            <div class="rf-existing">
+                <span>You have already reviewed this product.</span>
+                <button type="button" class="rf-btn" id="rf-edit">Edit your review</button>
+            </div>`;
+        box.querySelector('#rf-edit').addEventListener('click', () => showForm(true));
+    }
 
-    stars.forEach(button => button.addEventListener('click', () => {
-        picked = Number(button.dataset.v);
-        stars.forEach(star => star.classList.toggle('on', Number(star.dataset.v) <= picked));
-    }));
+    function showForm(editing) {
+        box.innerHTML = `
+            <form class="rf" novalidate>
+                <div class="rf-stars" role="group" aria-label="Your rating">
+                    ${[1, 2, 3, 4, 5].map(number => `<button type="button" data-v="${number}" aria-label="${number} star${number > 1 ? 's' : ''}">★</button>`).join('')}
+                </div>
+                <textarea name="review" rows="3" minlength="10" maxlength="200" placeholder="Write a review (10–200 characters; optional when rating with stars)"></textarea>
+                <p class="rf-msg" role="alert"></p>
+                <button type="submit" class="rf-btn">${editing ? 'Update review' : 'Submit'}</button>
+                ${editing ? '<button type="button" class="rf-btn ghost" id="rf-cancel">Cancel</button>' : ''}
+            </form>`;
 
-    form.addEventListener('submit', async event => {
-        event.preventDefault();
-        const message = form.querySelector('.rf-msg');
-        const button = form.querySelector('.rf-btn');
-        const reviewText = form.elements.namedItem('review').value.trim();
-        message.textContent = '';
+        const form = box.querySelector('form');
+        const stars = form.querySelectorAll('.rf-stars button');
+        const textarea = form.elements.namedItem('review');
+        let picked = editing ? myRating : 0;
 
-        if (!picked && !reviewText) {
-            message.textContent = 'Pick a star rating or write a review.';
-            return;
+        if (editing) {
+            textarea.value = myReview ? myReview.text : '';
+            stars.forEach(star => star.classList.toggle('on', Number(star.dataset.v) <= picked));
+            const cancelBtn = form.querySelector('#rf-cancel');
+            if (cancelBtn) cancelBtn.addEventListener('click', showExistingNotice);
         }
-        if (reviewText && (reviewText.length < 10 || reviewText.length > 200)) {
-            message.textContent = 'A written review must be between 10 and 200 characters.';
-            return;
-        }
 
-        button.disabled = true;
-        try {
-            if (picked) await apiFetch('/api/ratings/create', {
-                method: 'POST', body: { productId: product.productId, rating: picked }
-            });
-            if (reviewText) await apiFetch('/api/reviews/create', {
-                method: 'POST', body: { productId: product.productId, review: reviewText }
-            });
-            await refreshFeedback(product);
-            toast('Thanks for your feedback ✓');
-        } catch (error) {
-            message.textContent = error.message;
-            button.disabled = false;
-        }
-    });
+        stars.forEach(button => button.addEventListener('click', () => {
+            picked = Number(button.dataset.v);
+            stars.forEach(star => star.classList.toggle('on', Number(star.dataset.v) <= picked));
+        }));
+
+        form.addEventListener('submit', async event => {
+            event.preventDefault();
+            const message = form.querySelector('.rf-msg');
+            const button = form.querySelector('button[type="submit"]');
+            const reviewText = textarea.value.trim();
+            message.textContent = '';
+
+            if (!picked && !reviewText) {
+                message.textContent = 'Pick a star rating or write a review.';
+                return;
+            }
+            if (reviewText && (reviewText.length < 10 || reviewText.length > 200)) {
+                message.textContent = 'A written review must be between 10 and 200 characters.';
+                return;
+            }
+
+            button.disabled = true;
+            try {
+                if (picked) await apiFetch('/api/ratings/create', {
+                    method: 'POST', body: { productId: product.productId, rating: picked }
+                });
+                if (reviewText) await apiFetch('/api/reviews/create', {
+                    method: 'POST', body: { productId: product.productId, review: reviewText }
+                });
+                await refreshFeedback(product);
+                toast(editing ? 'Review updated ✓' : 'Thanks for your feedback ✓');
+            } catch (error) {
+                message.textContent = error.message;
+                button.disabled = false;
+            }
+        });
+    }
+
+    if (hasExisting) {
+        showExistingNotice();
+    } else {
+        showForm(false);
+    }
 }

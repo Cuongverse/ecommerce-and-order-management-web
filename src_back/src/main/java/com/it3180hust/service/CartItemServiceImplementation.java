@@ -29,8 +29,10 @@ public class CartItemServiceImplementation implements CartItemService {
     public CartItem createCartItem(CartItem cartItems) {
         int quantity = cartItems.getQuantity() > 0 ? cartItems.getQuantity() : 1;
         cartItems.setQuantity(quantity);
-        cartItems.setPrice(cartItems.getProduct().getPrice()*cartItems.getQuantity());
-        cartItems.setDiscountedPrice(cartItems.getProduct().getDiscountedPrice()*cartItems.getQuantity());
+        Product product = cartItems.getProduct();
+        String size = cartItems.getSize();
+        cartItems.setPrice(product.getUnitPriceForSize(size) * quantity);
+        cartItems.setDiscountedPrice(product.getUnitDiscountedPriceForSize(size) * quantity);
 
         CartItem createdCartItem = cartItemRepository.save(cartItems);
         return createdCartItem;
@@ -42,10 +44,13 @@ public class CartItemServiceImplementation implements CartItemService {
         
         // check if the userID matches the userId from the item
         if (item.getUserId().equals(userId)){
+            String size = (cartItems.getSize() != null && !cartItems.getSize().isBlank())
+                    ? cartItems.getSize()
+                    : item.getSize();
             item.setQuantity(cartItems.getQuantity());
-            item.setPrice(item.getQuantity()*item.getProduct().getPrice());
-            item.setDiscountedPrice(item.getProduct().getDiscountedPrice()*item.getQuantity());
-            item.setSize(cartItems.getSize());
+            item.setSize(size);
+            item.setPrice(item.getQuantity() * item.getProduct().getUnitPriceForSize(size));
+            item.setDiscountedPrice(item.getQuantity() * item.getProduct().getUnitDiscountedPriceForSize(size));
         }
         else{
             throw new UserException("You can't update another user's cart item");

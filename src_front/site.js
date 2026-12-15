@@ -104,8 +104,11 @@ function averageRating(product) {
     return ratings.reduce((sum, rating) => sum + (Number(rating.rating) || 0), 0) / ratings.length;
 }
 
-function imageFromBackend(url) {
-    if (!url) return 'product_images/testing.png';
+function imageFromBackend(url, product) {
+    if (typeof resolveProductImage === 'function') {
+        return resolveProductImage(url, product && product.title, product && product.brand);
+    }
+    if (!url) return 'product_images/default-card.webp';
     if (/^(https?:|data:|\/)/i.test(url)) return url;
     return url.startsWith('product_images/') ? url : 'product_images/' + url;
 }
@@ -124,7 +127,7 @@ function fromBackend(product) {
         name: product.title || 'Untitled product',
         price: Number.isFinite(price) ? price : 0,
         rating: averageRating(product),
-        img: imageFromBackend(product.imageUrl),
+        img: imageFromBackend(product.imageUrl, product),
         category,
         parentCategory
     };
@@ -142,7 +145,7 @@ if (productGrid) {
     function renderProducts(list) {
         productGrid.innerHTML = list.map(product => `
             <a href="${esc(productUrl(product))}" class="product-card">
-                <img src="${esc(product.img)}" alt="${esc(product.name)}" onerror="this.onerror=null;this.src='product_images/testing.png'">
+                <img src="${esc(product.img)}" alt="${esc(product.name)}" onerror="this.onerror=null;this.src='product_images/default-card.webp'">
                 <div class="product-info">
                     <h4>${esc(product.name)}</h4>
                     <p class="price">${money(product.price)}</p>
@@ -265,8 +268,8 @@ async function loadLimitedTimeOffers() {
             <a href="products/products.html?id=${encodeURIComponent(product.id)}&name=${encodeURIComponent(product.title)}"
                class="deal-card">
                 <span class="deal-badge">-${discountPercent}%</span>
-                <img src="${esc(imageFromBackend(product.imageUrl))}" alt="${esc(product.title)}"
-                     onerror="this.onerror=null;this.src='product_images/testing.png'">
+                <img src="${esc(imageFromBackend(product.imageUrl, product))}" alt="${esc(product.title)}"
+                     onerror="this.onerror=null;this.src='product_images/default-card.webp'">
                 <div class="deal-info">
                     <h4>${esc(product.title)}</h4>
                     <p><span class="old">${esc(money(originalPrice))}</span>
@@ -279,6 +282,53 @@ async function loadLimitedTimeOffers() {
     }
 }
 loadLimitedTimeOffers();
+
+async function loadVoucherProducts() {
+    const voucherGrid = document.querySelector('.voucher-grid');
+    if (!voucherGrid) return;
+
+    try {
+        const page = await apiFetch('/api/products?pageNumber=0&pageSize=100');
+        const products = page && Array.isArray(page.content) ? page.content : [];
+        const categoryNames = {
+            'Food & Drink': ['Starbucks Voucher', 'KFC Voucher', 'Highlands Coffee Voucher'],
+            'Travel': ['Grab Voucher', 'Agoda Voucher', 'Traveloka Voucher'],
+            'Entertainment': ['CGV Cinema Voucher', 'Lotte Cinema Voucher', 'Karaoke Voucher']
+        };
+
+        const rendered = Object.entries(categoryNames).map(([categoryName, names]) => {
+            const items = names.map(name => products.find(product =>
+                String(product.title).toLowerCase() === name.toLowerCase())).filter(Boolean);
+            return { categoryName, items };
+        });
+
+        if (!rendered.some(group => group.items.length > 0)) return;
+
+        voucherGrid.innerHTML = rendered.map(({ categoryName, items }) => `
+            <div class="voucher-panel">
+                <div class="panel-head">
+                    <h3>${esc(categoryName)}</h3>
+                    <a href="#featured" class="view-more">View more</a>
+                </div>
+                ${items.map(product => `
+                    <a href="products/products.html?id=${encodeURIComponent(product.id)}&name=${encodeURIComponent(product.title)}"
+                       class="voucher-item" style="text-decoration:none;color:inherit">
+                        <img src="${esc(imageFromBackend(product.imageUrl, product))}" alt="${esc(product.title)}"
+                             onerror="this.onerror=null;this.src='product_images/default-card.webp'">
+                        <div class="info">
+                            <h4>${esc(product.title)}</h4>
+                            <p class="price">${esc(money(product.discountedPrice > 0 ? product.discountedPrice : product.price))}</p>
+                            <p class="stars">★★★★★</p>
+                        </div>
+                    </a>
+                `).join('')}
+            </div>
+        `).join('');
+    } catch (error) {
+        console.warn('Could not load vouchers:', error.message);
+    }
+}
+loadVoucherProducts();
 
 /* ---------- deal-of-the-week cards ---------- */
 document.querySelectorAll('.deal-card').forEach(card => {
@@ -293,48 +343,6 @@ document.querySelectorAll('.deal-card').forEach(card => {
         img: image ? image.getAttribute('src') : ''
     });
 
-    async function loadVoucherProducts() {
-        const voucherGrid = document.querySelector('.voucher-grid');
-        if (!voucherGrid) return;
-
-        try {
-            const page = await apiFetch('/api/products?pageNumber=0&pageSize=100');
-            const products = page && Array.isArray(page.content) ? page.content : [];
-            const categoryNames = {
-                'Food & Drink': ['Starbucks Voucher', 'KFC Voucher', 'Highlands Coffee Voucher'],
-                'Travel': ['Grab Voucher', 'Agoda Voucher', 'Traveloka Voucher'],
-                'Entertainment': ['CGV Cinema Voucher', 'Lotte Cinema Voucher', 'Karaoke Voucher']
-            };
-
-            voucherGrid.innerHTML = Object.entries(categoryNames).map(([categoryName, names]) => {
-                const items = names.map(name => products.find(product =>
-                    String(product.title).toLowerCase() === name.toLowerCase())).filter(Boolean);
-                return `
-                    <div class="voucher-panel">
-                        <div class="panel-head">
-                            <h3>${esc(categoryName)}</h3>
-                            <a href="#featured" class="view-more">View more</a>
-                        </div>
-                        ${items.map(product => `
-                            <a href="products/products.html?id=${encodeURIComponent(product.id)}&name=${encodeURIComponent(product.title)}"
-                               class="voucher-item" style="text-decoration:none;color:inherit">
-                                <img src="${esc(imageFromBackend(product.imageUrl))}" alt="${esc(product.title)}"
-                                     onerror="this.onerror=null;this.src='product_images/testing.png'">
-                                <div class="info">
-                                    <h4>${esc(product.title)}</h4>
-                                    <p class="price">${esc(money(product.discountedPrice > 0 ? product.discountedPrice : product.price))}</p>
-                                    <p class="stars">★★★★★</p>
-                                </div>
-                            </a>
-                        `).join('')}
-                    </div>
-                `;
-            }).join('');
-        } catch (error) {
-            console.warn('Could not load vouchers:', error.message);
-        }
-    }
-    loadVoucherProducts();
     if (card.tagName === 'A') {
         card.href = target;
     } else {
@@ -342,6 +350,75 @@ document.querySelectorAll('.deal-card').forEach(card => {
         card.addEventListener('click', () => { window.location.href = target; });
     }
 });
+
+/* ---------- voucher images ----------
+   Order tried: the product's own imageUrl (unless it is the shared placeholder),
+   then product_images/voucher/<brand>.png, then a generic icon, then testing.png. */
+const VOUCHER_ICON = { starbucks: 'coffee', highlands: 'coffee', kfc: 'food', grab: 'ride', agoda: 'hotel',
+                       traveloka: 'flight', cgv: 'cinema', lotte: 'cinema', karaoke: 'karaoke' };
+function voucherImages(product) {
+    const brand = String(product.brand || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    const resolved = imageFromBackend(product.imageUrl, product);
+    return [
+        resolved,
+        brand ? 'product_images/voucher/' + brand + '.svg' : null,
+        VOUCHER_ICON[brand] ? 'product_images/voucher/' + VOUCHER_ICON[brand] + '.svg' : null,
+        'product_images/default-card.webp'
+    ].filter((v, i, arr) => Boolean(v) && arr.indexOf(v) === i);
+}
+function nextVoucherImage(img) {
+    let rest = [];
+    try { rest = JSON.parse(img.dataset.fallbacks || '[]'); } catch { /* ignore */ }
+    if (!rest.length) { img.onerror = null; return; }
+    img.dataset.fallbacks = JSON.stringify(rest.slice(1));
+    img.src = rest[0];
+}
+
+(function initVouchers() {
+async function loadVoucherProducts() {
+    const voucherGrid = document.querySelector('.voucher-grid');
+    if (!voucherGrid) return;
+
+    try {
+        const page = await apiFetch('/api/products?pageNumber=0&pageSize=100');
+        const products = page && Array.isArray(page.content) ? page.content : [];
+        const categoryNames = {
+            'Food & Drink': ['Starbucks Voucher', 'KFC Voucher', 'Highlands Coffee Voucher'],
+            'Travel': ['Grab Voucher', 'Agoda Voucher', 'Traveloka Voucher'],
+            'Entertainment': ['CGV Cinema Voucher', 'Lotte Cinema Voucher', 'Karaoke Voucher']
+        };
+
+        voucherGrid.innerHTML = Object.entries(categoryNames).map(([categoryName, names]) => {
+            const items = names.map(name => products.find(product =>
+                String(product.title).toLowerCase() === name.toLowerCase())).filter(Boolean);
+            return `
+                <div class="voucher-panel">
+                    <div class="panel-head">
+                        <h3>${esc(categoryName)}</h3>
+                        <a href="#featured" class="view-more">View more</a>
+                    </div>
+                    ${items.map(product => `
+                        <a href="products/products.html?id=${encodeURIComponent(product.id)}&name=${encodeURIComponent(product.title)}"
+                           class="voucher-item" style="text-decoration:none;color:inherit">
+                            <img src="${esc(voucherImages(product)[0])}" alt="${esc(product.title)}"
+                                 data-fallbacks="${esc(JSON.stringify(voucherImages(product).slice(1)))}"
+                                 onerror="nextVoucherImage(this)">
+                            <div class="info">
+                                <h4>${esc(product.title)}</h4>
+                                <p class="price">${esc(money(product.discountedPrice > 0 ? product.discountedPrice : product.price))}</p>
+                                <p class="stars">★★★★★</p>
+                            </div>
+                        </a>
+                    `).join('')}
+                </div>
+            `;
+        }).join('');
+    } catch (error) {
+        console.warn('Could not load vouchers:', error.message);
+    }
+}
+loadVoucherProducts();
+})();
 
 /* ---------- other-services carousel ---------- */
 (function initServicesCarousel() {
@@ -377,8 +454,8 @@ document.querySelectorAll('.deal-card').forEach(card => {
                     </div>
                     ${group.items.map(product => `
                         <a href="products/products.html?id=${encodeURIComponent(product.id)}&name=${encodeURIComponent(product.title)}" class="svc-row">
-                            <img src="${esc(imageFromBackend(product.imageUrl))}" alt="${esc(product.title)}"
-                                 onerror="this.onerror=null;this.src='product_images/testing.png'">
+                            <img src="${esc(imageFromBackend(product.imageUrl, product))}" alt="${esc(product.title)}"
+                                 onerror="this.onerror=null;this.src='product_images/default-card.webp'">
                             <div class="svc-info">
                                 <h4>${esc(product.title)}</h4>
                                 <p class="svc-price">${esc(money(product.discountedPrice > 0 ? product.discountedPrice : product.price))}</p>
