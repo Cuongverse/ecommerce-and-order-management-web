@@ -16,5 +16,5 @@ const isLocalFrontend = typeof window !== 'undefined' && (
 window.APP_CONFIG = Object.assign({
     API_BASE: isLocalFrontend
         ? ''
-        : 'https://ecommerce-and-order-management-web-production.up.railway.app'
+        : 'grateful-enchantment-production-522f66ee.up.railway.app'
 }, window.APP_CONFIG || {});
