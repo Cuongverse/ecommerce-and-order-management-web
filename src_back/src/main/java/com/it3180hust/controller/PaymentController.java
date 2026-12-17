@@ -4,6 +4,7 @@ import java.net.URI;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.TreeMap;
 
@@ -23,6 +24,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.it3180hust.config.VNPayConfig;
+import com.it3180hust.exception.OrderException;
 import com.it3180hust.model.Order;
 import com.it3180hust.model.User;
 import com.it3180hust.service.OrderService;
@@ -91,58 +93,7 @@ public class PaymentController {
     public ResponseEntity<Void> vnpayCallback(@RequestParam Map<String, String> params)
             throws Exception {
 
-        String secureHash = params.get("vnp_SecureHash");
-
-        if (secureHash == null) {
-            return redirectToResult("failed", null, "Invalid payment signature");
-        }
-
-        Map<String, String> fields = new TreeMap<>(params);
-
-        fields.remove("vnp_SecureHash");
-        fields.remove("vnp_SecureHashType");
-
-        StringBuilder hashData = new StringBuilder();
-
-        for (Map.Entry<String, String> entry : fields.entrySet()) {
-
-            if (hashData.length() > 0) {
-                hashData.append("&");
-            }
-
-            hashData.append(URLEncoder.encode(
-                    entry.getKey(), StandardCharsets.UTF_8));
-
-            hashData.append("=");
-
-            hashData.append(URLEncoder.encode(
-                    entry.getValue(), StandardCharsets.UTF_8));
-        }
-
-        Mac hmac = Mac.getInstance("HmacSHA512");
-
-        SecretKeySpec secretKey = new SecretKeySpec(
-                vnPayConfig.getHashSecret().getBytes(StandardCharsets.UTF_8),
-                "HmacSHA512"
-        );
-
-        hmac.init(secretKey);
-
-        byte[] hash = hmac.doFinal(
-                hashData.toString().getBytes(StandardCharsets.UTF_8));
-
-        StringBuilder calculatedHash = new StringBuilder();
-
-        for (byte b : hash) {
-            calculatedHash.append(String.format("%02x", b));
-        }
-
-        boolean validSignature = MessageDigest.isEqual(
-                calculatedHash.toString().getBytes(StandardCharsets.UTF_8),
-                secureHash.toLowerCase().getBytes(StandardCharsets.UTF_8)
-        );
-
-         if (!validSignature || !vnPayConfig.getTmnCode().equals(params.get("vnp_TmnCode"))) {
+        if (!verifySignature(params)) {
             return redirectToResult("failed", null, "Invalid signature");
         }
         if (!"00".equals(params.get("vnp_ResponseCode"))
@@ -150,17 +101,131 @@ public class PaymentController {
             return redirectToResult("failed", params.get("vnp_TxnRef"), "Payment failed");
         }
 
-        Long orderId = Long.parseLong(params.get("vnp_TxnRef"));
-        Order order = orderService.findOrderById(orderId);
-        long vnpAmount = Long.parseLong(params.get("vnp_Amount"));
-        long expectedAmount = (long) order.getTotalDiscountedPrice() * 100;
+        Long orderId;
+        long vnpAmount;
+        Order order;
+        try {
+            orderId = Long.parseLong(params.get("vnp_TxnRef"));
+            vnpAmount = Long.parseLong(params.get("vnp_Amount"));
+            order = orderService.findOrderById(orderId);
+        } catch (NumberFormatException | OrderException ex) {
+            return redirectToResult("failed", params.get("vnp_TxnRef"), "Invalid order or amount");
+        }
 
-        if (!"PENDING".equalsIgnoreCase(order.getOrderStatus()) || vnpAmount != expectedAmount) {
+        long expectedAmount = (long) order.getTotalDiscountedPrice() * 100;
+        if (vnpAmount != expectedAmount) {
+            return redirectToResult("failed", String.valueOf(orderId), "Invalid order or amount");
+        }
+
+        // If IPN already confirmed this VNPay payment before the browser redirect arrived, treat as success
+        if (isAlreadyPaidByVnpay(order)) {
+            return redirectToResult("success", String.valueOf(orderId), "Payment successful");
+        }
+
+        if (!"PENDING".equalsIgnoreCase(order.getOrderStatus())) {
             return redirectToResult("failed", String.valueOf(orderId), "Invalid order or amount");
         }
 
         orderService.completeVnpayPayment(orderId, params.get("vnp_TransactionNo"));
         return redirectToResult("success", String.valueOf(orderId), "Payment successful");
+    }
+
+    @GetMapping("/vnpay-ipn")
+    public ResponseEntity<Map<String, String>> vnpayIpn(@RequestParam Map<String, String> params) {
+        try {
+            if (!verifySignature(params)) {
+                return ipnResponse("97", "Invalid Checksum");
+            }
+
+            Long orderId;
+            Order order;
+            try {
+                orderId = Long.parseLong(params.get("vnp_TxnRef"));
+                order = orderService.findOrderById(orderId);
+            } catch (NumberFormatException | OrderException ex) {
+                return ipnResponse("01", "Order not Found");
+            }
+
+            long vnpAmount;
+            try {
+                vnpAmount = Long.parseLong(params.get("vnp_Amount"));
+            } catch (NumberFormatException ex) {
+                return ipnResponse("04", "Invalid Amount");
+            }
+
+            long expectedAmount = (long) order.getTotalDiscountedPrice() * 100;
+            if (vnpAmount != expectedAmount) {
+                return ipnResponse("04", "Invalid Amount");
+            }
+
+            if (!"PENDING".equalsIgnoreCase(order.getOrderStatus())) {
+                return ipnResponse("02", "Order already confirmed");
+            }
+
+            if ("00".equals(params.get("vnp_ResponseCode"))
+                    && "00".equals(params.get("vnp_TransactionStatus"))) {
+                orderService.completeVnpayPayment(orderId, params.get("vnp_TransactionNo"));
+            }
+
+            return ipnResponse("00", "Confirm Success");
+        } catch (Exception ex) {
+            return ipnResponse("99", "Unknown error");
+        }
+    }
+
+    private boolean verifySignature(Map<String, String> params) throws Exception {
+        String secureHash = params.get("vnp_SecureHash");
+        if (secureHash == null || !vnPayConfig.getTmnCode().equals(params.get("vnp_TmnCode"))) {
+            return false;
+        }
+
+        Map<String, String> fields = new TreeMap<>(params);
+        fields.remove("vnp_SecureHash");
+        fields.remove("vnp_SecureHashType");
+
+        StringBuilder hashData = new StringBuilder();
+        for (Map.Entry<String, String> entry : fields.entrySet()) {
+            if (entry.getValue() == null || entry.getValue().isEmpty()) {
+                continue;
+            }
+            if (hashData.length() > 0) {
+                hashData.append("&");
+            }
+            hashData.append(URLEncoder.encode(entry.getKey(), StandardCharsets.UTF_8));
+            hashData.append("=");
+            hashData.append(URLEncoder.encode(entry.getValue(), StandardCharsets.UTF_8));
+        }
+
+        Mac hmac = Mac.getInstance("HmacSHA512");
+        SecretKeySpec secretKey = new SecretKeySpec(
+                vnPayConfig.getHashSecret().getBytes(StandardCharsets.UTF_8),
+                "HmacSHA512"
+        );
+        hmac.init(secretKey);
+
+        byte[] hash = hmac.doFinal(hashData.toString().getBytes(StandardCharsets.UTF_8));
+        StringBuilder calculatedHash = new StringBuilder();
+        for (byte b : hash) {
+            calculatedHash.append(String.format("%02x", b));
+        }
+
+        return MessageDigest.isEqual(
+                calculatedHash.toString().getBytes(StandardCharsets.UTF_8),
+                secureHash.toLowerCase().getBytes(StandardCharsets.UTF_8)
+        );
+    }
+
+    private boolean isAlreadyPaidByVnpay(Order order) {
+        return order.getPaymentDetails() != null
+                && "VNPAY".equalsIgnoreCase(order.getPaymentDetails().getPaymentMethod())
+                && "COMPLETED".equalsIgnoreCase(order.getPaymentDetails().getStatus());
+    }
+
+    private ResponseEntity<Map<String, String>> ipnResponse(String rspCode, String message) {
+        Map<String, String> body = new LinkedHashMap<>();
+        body.put("RspCode", rspCode);
+        body.put("Message", message);
+        return ResponseEntity.ok(body);
     }
 
     private ResponseEntity<Void> redirectToResult(String status, String orderId, String message) {
