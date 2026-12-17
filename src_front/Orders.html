@@ -45,12 +45,6 @@
                         <path d="M2 3h3l2.5 12h11l2-8H6"/>
                     </svg>
                 </button>
-                <button class="icon-btn" aria-label="Balance">
-                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <circle cx="12" cy="12" r="9"/>
-                        <path d="M14.5 9.5c-.5-1-1.5-1.5-2.5-1.5-1.4 0-2.5.8-2.5 2s1 1.8 2.5 2 2.5.8 2.5 2-1.1 2-2.5 2c-1 0-2-.5-2.5-1.5M12 6v2M12 16v2"/>
-                    </svg>
-                </button>
                 <button class="avatar-btn" aria-label="Profile">
                     <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
                         <circle cx="12" cy="8" r="4"/>
@@ -240,6 +234,7 @@ async function selectOrder(id) {
                 ${(canPayVnpay || canCancel) ? `
                 <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:16px;">
                     ${canPayVnpay ? `<button type="button" class="ct-btn primary" id="od-pay-now" style="width:auto;padding:10px 22px;">Pay now with VNPay</button>` : ''}
+                    ${canPayVnpay ? `<button type="button" class="ct-btn" id="od-simulate-pay" style="width:auto;padding:10px 22px;background:rgba(45,212,167,0.2);color:#2dd4a7;border:1px solid rgba(45,212,167,0.4);">Simulate Paid (Test)</button>` : ''}
                     ${canCancel ? `<button type="button" class="ct-btn" id="od-cancel-btn" style="width:auto;padding:10px 22px;background:rgba(255,82,59,0.22);color:#ff7a6b;">Cancel order</button>` : ''}
                 </div>
                 <p class="ct-error" id="od-action-msg" role="alert"></p>` : ''}
@@ -262,6 +257,28 @@ async function selectOrder(id) {
                 msg.textContent = err.message;
                 payBtn.disabled = false;
                 payBtn.textContent = 'Pay now with VNPay';
+            }
+        });
+
+        const simPayBtn = $('#od-simulate-pay');
+        if (simPayBtn) simPayBtn.addEventListener('click', async () => {
+            const msg = $('#od-action-msg');
+            msg.textContent = '';
+            simPayBtn.disabled = true;
+            simPayBtn.textContent = 'Marking as paid...';
+            try {
+                await apiFetch('/api/payment/simulate-success?orderId=' + encodeURIComponent(o.id), {
+                    method: 'POST'
+                });
+                const fresh = await apiFetch('/api/orders/user');
+                orders = Array.isArray(fresh) ? fresh.sort((x, y) => y.id - x.id) : [];
+                renderDash();
+                renderList();
+                await selectOrder(o.id);
+            } catch (err) {
+                msg.textContent = err.message || 'Could not simulate payment.';
+                simPayBtn.disabled = false;
+                simPayBtn.textContent = 'Simulate Paid (Test)';
             }
         });
 

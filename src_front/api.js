@@ -213,10 +213,6 @@
             cartButton.addEventListener('click', () => { window.location.href = ROOT + 'Cart.html'; });
         }
 
-        // Hide non-functional placeholder Balance button across navbars
-        const balanceButton = document.querySelector('.icon-btn[aria-label="Balance"]');
-        if (balanceButton) balanceButton.hidden = true;
-
         // Wire search box on non-home pages to navigate to site.html?q=...
         const searchInput = document.querySelector('.search-box input');
         if (searchInput && !document.getElementById('product-grid')) {
@@ -240,7 +236,8 @@
             const style = document.createElement('style');
             style.id = 'shared-auth-nav-style';
             style.textContent = `
-                .nav-user{color:#e6e4ff;font-size:14px;white-space:nowrap;}
+                .nav-user{color:#e6e4ff;font-size:14px;white-space:nowrap;text-decoration:none;cursor:pointer;}
+                .nav-user:hover{color:#fff;text-decoration:underline;}
                 .nav-logout{padding:8px 16px;border:1px solid rgba(255,255,255,.35);border-radius:30px;
                     background:transparent;color:#fff;font-family:inherit;font-size:13px;cursor:pointer;}
                 .nav-logout:hover{background:#ff523b;border-color:#ff523b;}`;
@@ -252,8 +249,9 @@
             return;
         }
 
-        const label = document.createElement('span');
+        const label = document.createElement('a');
         label.className = 'nav-user';
+        label.href = ROOT + 'Profile.html';
         label.textContent = 'Hi, ' + (Auth.emailFromToken() || 'there');
 
         const logout = document.createElement('button');
@@ -266,10 +264,8 @@
         });
 
         avatar.after(label, logout);
-        avatar.setAttribute('aria-label', 'Profile (logged in)');
-        avatar.addEventListener('click', event => event.preventDefault());
-
-        // The JWT carries the email. Avoid the currently mismatched /api/users/profile route.
+        avatar.setAttribute('aria-label', 'View my profile');
+        avatar.addEventListener('click', () => { window.location.href = ROOT + 'Profile.html'; });
     }
 
     if (document.readyState === 'loading') {

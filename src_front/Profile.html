@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Profile | GiftCard</title>
+    <link rel="stylesheet" href="site.css">
+    <link rel="stylesheet" href="Cart.css">
+    <link rel="stylesheet" href="Profile.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,100..900;1,100..900&display=swap" rel="stylesheet">
+</head>
+<body>
+
+<div class="header">
+    <div class="container">
+        <div class="navbar">
+            <div class="logo">
+                <a href="site.html"><img src="header_images/logo.png" alt="GiftCards"></a>
+            </div>
+            <nav>
+                <ul>
+                    <li><a href="site.html">Home</a></li>
+                    <li><a href="site.html#featured">Gift Cards</a></li>
+                    <li><a href="site.html#vouchers">Vouchers</a></li>
+                    <li><a href="Orders.html">My Orders</a></li>
+                    <li><a href="Admin.html">Admin</a></li>
+                </ul>
+            </nav>
+
+            <div class="nav-actions">
+                <div class="search-box">
+                    <input type="text" placeholder="Search gift cards...">
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                        <circle cx="11" cy="11" r="7"/>
+                        <line x1="16.5" y1="16.5" x2="21" y2="21"/>
+                    </svg>
+                </div>
+                <button class="icon-btn" aria-label="Cart">
+                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="9" cy="20" r="1.5"/>
+                        <circle cx="18" cy="20" r="1.5"/>
+                        <path d="M2 3h3l2.5 12h11l2-8H6"/>
+                    </svg>
+                </button>
+                <button class="avatar-btn" aria-label="Profile">
+                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                        <circle cx="12" cy="8" r="4"/>
+                        <path d="M4 21c0-4 3.5-7 8-7s8 3 8 7"/>
+                    </svg>
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<main class="ct-wrap">
+    <div class="ct-head">
+        <h1>My Profile</h1>
+        <span id="pf-status"></span>
+    </div>
+
+    <div class="ct-state" id="ct-state"><p>Loading your profile...</p></div>
+
+    <div class="pf-layout" id="pf-layout" hidden>
+        <aside class="pf-sidebar">
+            <section class="ct-card">
+                <div class="pf-hero">
+                    <div class="pf-avatar" id="pf-avatar">U</div>
+                    <h2 id="pf-name">—</h2>
+                    <p class="pf-hero-email" id="pf-email">—</p>
+                    <span class="pf-role" id="pf-role">Customer</span>
+                </div>
+
+                <div class="pf-meta">
+                    <div class="ct-row"><span>Account ID</span><span id="pf-id">—</span></div>
+                    <div class="ct-row"><span>First Name</span><span id="pf-first-summary">—</span></div>
+                    <div class="ct-row"><span>Last Name</span><span id="pf-last-summary">—</span></div>
+                    <div class="ct-row"><span>Mobile</span><span id="pf-mobile-summary">—</span></div>
+                    <div class="ct-row"><span>Member Since</span><span id="pf-created">—</span></div>
+                </div>
+
+                <div class="pf-links">
+                    <a class="ct-btn" href="Orders.html">View My Orders</a>
+                    <a class="ct-btn" href="Cart.html">View My Cart</a>
+                    <a class="ct-btn primary" href="Admin.html" id="pf-admin-link" hidden>Open Admin Portal</a>
+                </div>
+            </section>
+        </aside>
+
+        <div class="pf-main">
+            <section class="ct-card">
+                <div class="pf-card-head">
+                    <h3>Edit Profile Information</h3>
+                    <span class="pf-sub">Changes save directly to your account</span>
+                </div>
+
+                <div class="pf-preview">
+                    <span>Display Name</span>
+                    <strong id="pf-live-name">—</strong>
+                </div>
+
+                <form class="ct-form" id="pf-form" novalidate>
+                    <label>
+                        First Name
+                        <input type="text" id="inp-firstName" name="firstName" maxlength="100" autocomplete="given-name" required>
+                    </label>
+                    <label>
+                        Last Name
+                        <input type="text" id="inp-lastName" name="lastName" maxlength="100" autocomplete="family-name" required>
+                    </label>
+                    <label class="full">
+                        Email Address
+                        <input type="email" id="inp-email" name="email" maxlength="150" autocomplete="email" required>
+                    </label>
+                    <label class="full">
+                        Mobile Number
+                        <input type="tel" id="inp-mobile" name="mobile" maxlength="20" placeholder="e.g. 0912345678" autocomplete="tel">
+                    </label>
+
+                    <div class="pf-form-actions">
+                        <button type="submit" class="ct-btn primary" id="pf-save">Save Changes</button>
+                        <button type="button" class="ct-btn" id="pf-reset">Reset</button>
+                    </div>
+                </form>
+
+                <p class="pf-feedback" id="pf-feedback" role="status" aria-live="polite"></p>
+            </section>
+
+            <section class="ct-card">
+                <div class="pf-card-head">
+                    <h3>Saved Shipping Addresses</h3>
+                    <div class="pf-head-right">
+                        <span class="pf-sub" id="pf-addr-count">0 saved</span>
+                        <button type="button" class="pf-mini-btn primary" id="pf-addr-add-btn">+ Add Address</button>
+                    </div>
+                </div>
+
+                <div class="pf-addr-editor" id="pf-addr-editor" hidden>
+                    <h4 id="pf-addr-form-title">Add Shipping Address</h4>
+                    <form class="ct-form" id="pf-addr-form" novalidate>
+                        <label>
+                            First Name
+                            <input type="text" id="addr-firstName" name="firstName" maxlength="100" required>
+                        </label>
+                        <label>
+                            Last Name
+                            <input type="text" id="addr-lastName" name="lastName" maxlength="100" required>
+                        </label>
+                        <label class="full">
+                            Street Address
+                            <input type="text" id="addr-streetAddress" name="streetAddress" maxlength="255" placeholder="House number, street, ward..." required>
+                        </label>
+                        <label>
+                            City
+                            <input type="text" id="addr-city" name="city" maxlength="100" required>
+                        </label>
+                        <label>
+                            Province / State
+                            <input type="text" id="addr-province" name="province" maxlength="100" required>
+                        </label>
+                        <label>
+                            Zip Code
+                            <input type="text" id="addr-zipCode" name="zipCode" maxlength="20" required>
+                        </label>
+                        <label>
+                            Mobile Number
+                            <input type="tel" id="addr-mobile" name="mobile" maxlength="20" placeholder="e.g. 0912345678" required>
+                        </label>
+                        <div class="pf-form-actions">
+                            <button type="submit" class="ct-btn primary" id="pf-addr-save">Save Address</button>
+                            <button type="button" class="ct-btn" id="pf-addr-cancel">Cancel</button>
+                        </div>
+                    </form>
+                </div>
+
+                <p class="pf-feedback" id="pf-addr-feedback" role="status" aria-live="polite"></p>
+                <div id="pf-addresses"></div>
+            </section>
+        </div>
+    </div>
+</main>
+
+<footer class="footer ct-footer">
+    <div class="container">
+        <div class="footer-bottom">
+            <p>&copy; 2026 GiftCards. All rights reserved.</p>
+        </div>
+    </div>
+</footer>
+
+<script src="config.js"></script>
+<script src="api.js"></script>
+<script>
+const $ = sel => document.querySelector(sel);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => (
+    { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
+));
+
+const dateOf = v => v ? (Array.isArray(v) ? new Date(v[0], v[1] - 1, v[2], v[3] || 0, v[4] || 0) : new Date(v)) : null;
+const fmtDate = v => {
+    const d = dateOf(v);
+    return d && !isNaN(d) ? d.toLocaleDateString('en-US', { dateStyle: 'medium' }) : '—';
+};
+
+let currentProfile = null;
+let editingAddressId = null;
+
+function showState(html) {
+    $('#ct-state').innerHTML = html;
+    $('#ct-state').hidden = false;
+    $('#pf-layout').hidden = true;
+}
+
+function setFeedback(text, kind) {
+    const el = $('#pf-feedback');
+    el.textContent = text || '';
+    el.className = 'pf-feedback' + (kind ? ' ' + kind : '');
+}
+
+function setAddrFeedback(text, kind) {
+    const el = $('#pf-addr-feedback');
+    el.textContent = text || '';
+    el.className = 'pf-feedback' + (kind ? ' ' + kind : '');
+}
+
+function initialsFor(profile) {
+    const parts = [profile.firstName, profile.lastName]
+        .map(v => String(v || '').trim())
+        .filter(Boolean);
+    if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
+    const fallback = (profile.name || profile.email || 'U').trim();
+    return fallback.slice(0, 2).toUpperCase();
+}
+
+function roleLabel(role) {
+    const upper = String(role || '').toUpperCase();
+    if (upper === 'ROLE_ADMIN' || upper === 'ADMIN') return { text: 'Admin', isAdmin: true };
+    return { text: 'Customer', isAdmin: false };
+}
+
+function updateLiveNamePreview() {
+    const first = $('#inp-firstName').value.trim();
+    const last = $('#inp-lastName').value.trim();
+    const combined = (first + ' ' + last).trim();
+    $('#pf-live-name').textContent = combined || ($('#inp-email').value.trim() || '—');
+}
+
+function renderProfile(profile) {
+    currentProfile = profile;
+
+    const fullName = (profile.name || ((profile.firstName || '') + ' ' + (profile.lastName || '')).trim() || profile.email || 'User');
+    const roleInfo = roleLabel(profile.role);
+
+    $('#pf-avatar').textContent = initialsFor(profile);
+    $('#pf-name').textContent = fullName;
+    $('#pf-email').textContent = profile.email || '—';
+
+    const roleEl = $('#pf-role');
+    roleEl.textContent = roleInfo.text;
+    roleEl.classList.toggle('admin', roleInfo.isAdmin);
+    $('#pf-admin-link').hidden = !roleInfo.isAdmin;
+
+    $('#pf-id').textContent = profile.id != null ? '#' + profile.id : '—';
+    $('#pf-first-summary').textContent = profile.firstName || '—';
+    $('#pf-last-summary').textContent = profile.lastName || '—';
+    $('#pf-mobile-summary').textContent = profile.mobile || 'Not provided';
+    $('#pf-created').textContent = fmtDate(profile.createdAt);
+    $('#pf-status').textContent = roleInfo.text + ' account';
+
+    $('#inp-firstName').value = profile.firstName || '';
+    $('#inp-lastName').value = profile.lastName || '';
+    $('#inp-email').value = profile.email || '';
+    $('#inp-mobile').value = profile.mobile || '';
+    updateLiveNamePreview();
+
+    renderAddresses();
+
+    $('#ct-state').hidden = true;
+    $('#pf-layout').hidden = false;
+}
+
+function renderAddresses() {
+    const profile = currentProfile || {};
+    const fullName = (profile.name || ((profile.firstName || '') + ' ' + (profile.lastName || '')).trim() || profile.email || 'User');
+    const addresses = Array.isArray(profile.addresses) ? profile.addresses : [];
+
+    $('#pf-addr-count').textContent = addresses.length + ' saved';
+    if (!addresses.length) {
+        $('#pf-addresses').innerHTML = '<p class="pf-empty">No saved shipping addresses yet. Click "+ Add Address" to add one.</p>';
+        return;
+    }
+
+    $('#pf-addresses').innerHTML = '<div class="pf-addr-list">' + addresses.map(a => {
+        const recipient = [a.firstName, a.lastName].filter(Boolean).join(' ').trim() || fullName;
+        const cityLine = [a.city, a.province, a.zipCode].filter(Boolean).join(', ');
+        return `
+            <div class="pf-addr-card">
+                <div>
+                    <strong>${esc(recipient)}</strong>
+                    ${a.streetAddress ? `<div>${esc(a.streetAddress)}</div>` : ''}
+                    ${cityLine ? `<div>${esc(cityLine)}</div>` : ''}
+                    ${a.mobile ? `<div>Phone: ${esc(a.mobile)}</div>` : ''}
+                </div>
+                <div class="pf-addr-actions">
+                    <button type="button" class="pf-mini-btn" data-edit-addr="${a.id}">Edit</button>
+                    <button type="button" class="pf-mini-btn danger" data-del-addr="${a.id}">Remove</button>
+                </div>
+            </div>`;
+    }).join('') + '</div>';
+}
+
+function openAddressEditor(address) {
+    editingAddressId = address ? address.id : null;
+    $('#pf-addr-form-title').textContent = address ? 'Edit Shipping Address' : 'Add Shipping Address';
+    $('#pf-addr-save').textContent = address ? 'Update Address' : 'Save Address';
+
+    $('#addr-firstName').value = address ? (address.firstName || '') : (currentProfile && currentProfile.firstName || '');
+    $('#addr-lastName').value = address ? (address.lastName || '') : (currentProfile && currentProfile.lastName || '');
+    $('#addr-streetAddress').value = address ? (address.streetAddress || '') : '';
+    $('#addr-city').value = address ? (address.city || '') : '';
+    $('#addr-province').value = address ? (address.province || '') : '';
+    $('#addr-zipCode').value = address ? (address.zipCode || '') : '';
+    $('#addr-mobile').value = address ? (address.mobile || '') : (currentProfile && currentProfile.mobile || '');
+
+    setAddrFeedback('', '');
+    $('#pf-addr-editor').hidden = false;
+    $('#addr-streetAddress').focus();
+}
+
+function closeAddressEditor() {
+    editingAddressId = null;
+    $('#pf-addr-editor').hidden = true;
+    $('#pf-addr-form').reset();
+}
+
+$('#pf-addr-add-btn').addEventListener('click', () => openAddressEditor(null));
+$('#pf-addr-cancel').addEventListener('click', closeAddressEditor);
+
+$('#pf-addresses').addEventListener('click', async event => {
+    const editBtn = event.target.closest('[data-edit-addr]');
+    if (editBtn) {
+        const id = Number(editBtn.dataset.editAddr);
+        const found = (currentProfile && currentProfile.addresses || []).find(a => Number(a.id) === id);
+        if (found) openAddressEditor(found);
+        return;
+    }
+
+    const delBtn = event.target.closest('[data-del-addr]');
+    if (delBtn) {
+        const id = Number(delBtn.dataset.delAddr);
+        if (!window.confirm('Remove this shipping address from your profile?')) return;
+        delBtn.disabled = true;
+        setAddrFeedback('', '');
+        try {
+            await apiFetch('/api/users/addresses/' + encodeURIComponent(id), { method: 'DELETE' });
+            currentProfile.addresses = (currentProfile.addresses || []).filter(a => Number(a.id) !== id);
+            if (editingAddressId === id) closeAddressEditor();
+            renderAddresses();
+            setAddrFeedback('Shipping address removed.', 'ok');
+        } catch (error) {
+            delBtn.disabled = false;
+            setAddrFeedback(error.message || 'Could not remove shipping address.', 'err');
+        }
+    }
+});
+
+$('#pf-addr-form').addEventListener('submit', async event => {
+    event.preventDefault();
+    setAddrFeedback('', '');
+
+    const payload = {
+        firstName: $('#addr-firstName').value.trim(),
+        lastName: $('#addr-lastName').value.trim(),
+        streetAddress: $('#addr-streetAddress').value.trim(),
+        city: $('#addr-city').value.trim(),
+        province: $('#addr-province').value.trim(),
+        zipCode: $('#addr-zipCode').value.trim(),
+        mobile: $('#addr-mobile').value.trim()
+    };
+
+    if (Object.values(payload).some(v => !v)) {
+        setAddrFeedback('Please fill in all shipping address fields.', 'err');
+        return;
+    }
+
+    const saveBtn = $('#pf-addr-save');
+    saveBtn.disabled = true;
+    saveBtn.textContent = editingAddressId ? 'Updating...' : 'Saving...';
+
+    try {
+        if (editingAddressId != null) {
+            const updated = await apiFetch('/api/users/addresses/' + encodeURIComponent(editingAddressId), {
+                method: 'PUT',
+                body: payload
+            });
+            currentProfile.addresses = (currentProfile.addresses || []).map(a =>
+                Number(a.id) === Number(editingAddressId) ? updated : a
+            );
+            closeAddressEditor();
+            renderAddresses();
+            setAddrFeedback('Shipping address updated successfully.', 'ok');
+        } else {
+            const created = await apiFetch('/api/users/addresses', {
+                method: 'POST',
+                body: payload
+            });
+            currentProfile.addresses = [...(currentProfile.addresses || []), created];
+            closeAddressEditor();
+            renderAddresses();
+            setAddrFeedback('Shipping address added successfully.', 'ok');
+        }
+    } catch (error) {
+        setAddrFeedback(error.message || 'Could not save shipping address.', 'err');
+    } finally {
+        saveBtn.disabled = false;
+        saveBtn.textContent = editingAddressId ? 'Update Address' : 'Save Address';
+    }
+});
+
+$('#inp-firstName').addEventListener('input', updateLiveNamePreview);
+$('#inp-lastName').addEventListener('input', updateLiveNamePreview);
+$('#inp-email').addEventListener('input', updateLiveNamePreview);
+
+$('#pf-reset').addEventListener('click', () => {
+    if (!currentProfile) return;
+    renderProfile(currentProfile);
+    setFeedback('', '');
+});
+
+$('#pf-form').addEventListener('submit', async event => {
+    event.preventDefault();
+    setFeedback('', '');
+
+    const payload = {
+        firstName: $('#inp-firstName').value.trim(),
+        lastName: $('#inp-lastName').value.trim(),
+        email: $('#inp-email').value.trim(),
+        mobile: $('#inp-mobile').value.trim()
+    };
+
+    if (!payload.firstName || !payload.lastName) {
+        setFeedback('Please enter both your first name and last name.', 'err');
+        return;
+    }
+    if (!payload.email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(payload.email)) {
+        setFeedback('Please enter a valid email address.', 'err');
+        return;
+    }
+
+    const saveBtn = $('#pf-save');
+    saveBtn.disabled = true;
+    saveBtn.textContent = 'Saving...';
+
+    try {
+        const updated = await apiFetch('/api/users/profile', {
+            method: 'PUT',
+            body: payload
+        });
+
+        if (updated && updated.jwt) {
+            Auth.setToken(updated.jwt);
+        }
+
+        renderProfile(updated);
+
+        const navUser = document.querySelector('.nav-user');
+        if (navUser && updated) {
+            navUser.textContent = 'Hi, ' + (updated.name || updated.email || 'there');
+        }
+
+        setFeedback('Profile updated successfully.', 'ok');
+    } catch (error) {
+        setFeedback(error.message || 'Could not update your profile.', 'err');
+    } finally {
+        saveBtn.disabled = false;
+        saveBtn.textContent = 'Save Changes';
+    }
+});
+
+async function loadProfile() {
+    if (!Auth.isLoggedIn()) {
+        showState(`<p>Please log in to view and edit your profile.</p>
+            <a class="ct-btn primary" href="Auth.html?next=${encodeURIComponent(location.href)}">Log in</a>`);
+        return;
+    }
+
+    try {
+        const profile = await apiFetch('/api/users/profile');
+        renderProfile(profile);
+    } catch (error) {
+        if (error.status === 401) {
+            showState(`<p>Your session has expired. Please log in again.</p>
+                <a class="ct-btn primary" href="Auth.html?next=${encodeURIComponent(location.href)}">Log in</a>`);
+            return;
+        }
+        showState(`<p>${esc(error.message || 'Could not load your profile.')}</p>
+            <button type="button" class="ct-btn primary" onclick="loadProfile()">Retry</button>`);
+    }
+}
+
+loadProfile();
+</script>
+</body>
+</html>

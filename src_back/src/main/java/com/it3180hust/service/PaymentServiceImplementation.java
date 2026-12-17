@@ -3,7 +3,8 @@ package com.it3180hust.service;
 
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
-import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Map;
 import java.util.TreeMap;
@@ -19,10 +20,14 @@ import com.it3180hust.model.Order;
 @Service
 public class PaymentServiceImplementation implements PaymentService {
 
-    private final OrderService orderService;
+    private static final ZoneId VIETNAM_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
 
-    public PaymentServiceImplementation(OrderService orderService) {
+    private final OrderService orderService;
+    private final VNPayConfig vnPayConfig;
+
+    public PaymentServiceImplementation(OrderService orderService, VNPayConfig vnPayConfig) {
         this.orderService = orderService;
+        this.vnPayConfig = vnPayConfig;
     }
 
     @Override
@@ -39,22 +44,30 @@ public class PaymentServiceImplementation implements PaymentService {
         DateTimeFormatter formatter =
                 DateTimeFormatter.ofPattern("yyyyMMddHHmmss");
 
-        String createDate = LocalDateTime.now().format(formatter);
+        ZonedDateTime nowVn = ZonedDateTime.now(VIETNAM_ZONE);
+        String createDate = nowVn.format(formatter);
+        String expireDate = nowVn.plusMinutes(15).format(formatter);
+
+        String normalizedIp = (ipAddress == null || ipAddress.isBlank()
+                || "0:0:0:0:0:0:0:1".equals(ipAddress) || "::1".equals(ipAddress))
+                ? "127.0.0.1"
+                : ipAddress;
 
         Map<String, String> params = new TreeMap<>();
 
         params.put("vnp_Version", VNPayConfig.VNPAY_VERSION);
         params.put("vnp_Command", VNPayConfig.VNPAY_COMMAND);
-        params.put("vnp_TmnCode", VNPayConfig.VNPAY_TMN_CODE);
+        params.put("vnp_TmnCode", vnPayConfig.getTmnCode());
         params.put("vnp_Amount", String.valueOf(amount));
         params.put("vnp_CurrCode", VNPayConfig.VNPAY_CURRENCY);
         params.put("vnp_TxnRef", String.valueOf(order.getId()));
         params.put("vnp_OrderInfo", "Thanh toan don hang " + order.getId());
         params.put("vnp_OrderType", "other");
         params.put("vnp_Locale", VNPayConfig.VNPAY_LOCALE);
-        params.put("vnp_ReturnUrl", VNPayConfig.VNPAY_RETURN_URL);
-        params.put("vnp_IpAddr", ipAddress);
+        params.put("vnp_ReturnUrl", vnPayConfig.getReturnUrl());
+        params.put("vnp_IpAddr", normalizedIp);
         params.put("vnp_CreateDate", createDate);
+        params.put("vnp_ExpireDate", expireDate);
 
         StringBuilder hashData = new StringBuilder();
         StringBuilder query = new StringBuilder();
@@ -79,7 +92,7 @@ public class PaymentServiceImplementation implements PaymentService {
         Mac hmac = Mac.getInstance("HmacSHA512");
 
         SecretKeySpec secretKey = new SecretKeySpec(
-                VNPayConfig.VNPAY_HASH_SECRET.getBytes(StandardCharsets.UTF_8),
+                vnPayConfig.getHashSecret().getBytes(StandardCharsets.UTF_8),
                 "HmacSHA512"
         );
 
@@ -96,6 +109,6 @@ public class PaymentServiceImplementation implements PaymentService {
 
         query.append("&vnp_SecureHash=").append(secureHash);
 
-        return VNPayConfig.VNPAY_URL + "?" + query;
+        return vnPayConfig.getVnpayUrl() + "?" + query;
     }
 }

@@ -44,12 +44,6 @@
                         <path d="M2 3h3l2.5 12h11l2-8H6"/>
                     </svg>
                 </button>
-                <button class="icon-btn" aria-label="Balance">
-                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <circle cx="12" cy="12" r="9"/>
-                        <path d="M14.5 9.5c-.5-1-1.5-1.5-2.5-1.5-1.4 0-2.5.8-2.5 2s1 1.8 2.5 2 2.5.8 2.5 2-1.1 2-2.5 2c-1 0-2-.5-2.5-1.5M12 6v2M12 16v2"/>
-                    </svg>
-                </button>
                 <button class="avatar-btn" aria-label="Profile">
                     <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
                         <circle cx="12" cy="8" r="4"/>
@@ -115,6 +109,7 @@
             <div class="ct-row ct-total"><span>Total</span><span id="ct-total"></span></div>
             <p class="ct-error" id="ct-msg" role="alert"></p>
             <button type="submit" form="ct-form" class="ct-btn primary" id="ct-place">Place order</button>
+            <button type="button" class="ct-btn" id="ct-simulate-pay" style="margin-top:10px;background:rgba(45,212,167,0.2);color:#2dd4a7;border:1px solid rgba(45,212,167,0.4);">Simulate Payment Success (Test)</button>
         </aside>
     </div>
 </main>
@@ -230,6 +225,50 @@ $('#ct-form').addEventListener('submit', async e => {
             : err.message;
         button.disabled = false;
         button.textContent = pendingVnpayOrderId ? 'Retry VNPay payment' : 'Place order';
+    }
+});
+
+$('#ct-simulate-pay').addEventListener('click', async () => {
+    const msg = $('#ct-msg');
+    const simBtn = $('#ct-simulate-pay');
+    const placeBtn = $('#ct-place');
+    msg.textContent = '';
+
+    const address = Object.fromEntries(new FormData($('#ct-form')));
+    for (const k in address) address[k] = address[k].trim();
+
+    if (!pendingVnpayOrderId && Object.values(address).some(v => !v)) {
+        msg.textContent = 'Please fill in every shipping address field before simulating payment.';
+        return;
+    }
+
+    simBtn.disabled = true;
+    placeBtn.disabled = true;
+    simBtn.textContent = 'Simulating payment...';
+    let orderId = pendingVnpayOrderId;
+    try {
+        if (!orderId) {
+            const order = await apiFetch('/api/orders?paymentMethod=VNPAY', {
+                method: 'POST',
+                body: address
+            });
+            orderId = order && order.id;
+            pendingVnpayOrderId = orderId;
+        }
+        if (!orderId) throw new Error('The order was created but the server did not return its id.');
+
+        await apiFetch('/api/payment/simulate-success?orderId=' + encodeURIComponent(orderId), {
+            method: 'POST'
+        });
+
+        window.location.href = 'payment-result.html?status=success&orderId='
+            + encodeURIComponent(orderId)
+            + '&message=' + encodeURIComponent('Simulated payment successful (test mode)');
+    } catch (err) {
+        msg.textContent = err.message || 'Could not simulate payment.';
+        simBtn.disabled = false;
+        placeBtn.disabled = false;
+        simBtn.textContent = 'Simulate Payment Success (Test)';
     }
 });
 
