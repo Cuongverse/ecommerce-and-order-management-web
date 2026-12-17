@@ -16,6 +16,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -35,13 +36,16 @@ public class PaymentController {
     private final PaymentService paymentService;
     private final OrderService orderService;
     private final UserService userService;
+    private final VNPayConfig vnPayConfig;
 
     public PaymentController(PaymentService paymentService,
                              OrderService orderService,
-                             UserService userService) {
+                             UserService userService,
+                             VNPayConfig vnPayConfig) {
         this.paymentService = paymentService;
         this.orderService = orderService;
         this.userService = userService;
+        this.vnPayConfig = vnPayConfig;
     }
 
     @GetMapping("/create-payment-url")
@@ -64,6 +68,23 @@ public class PaymentController {
         }
 
         return paymentService.createPaymentUrl(orderId, ipAddress);
+    }
+
+    @PostMapping("/simulate-success")
+    public ResponseEntity<Order> simulatePaymentSuccess(
+            @RequestParam Long orderId,
+            @RequestHeader("Authorization") String jwt) throws Exception {
+        User user = userService.findUserProfileByJwt(jwt);
+        Order order = orderService.findOrderById(orderId);
+
+        boolean isAdmin = "ROLE_ADMIN".equals(user.getRole());
+        if (!isAdmin && (order.getUser() == null || !order.getUser().getId().equals(user.getId()))) {
+            throw new AccessDeniedException("You do not have permission to pay for this order.");
+        }
+
+        String simulatedTxnNo = "TEST-SIM-" + System.currentTimeMillis();
+        Order paidOrder = orderService.completeVnpayPayment(orderId, simulatedTxnNo);
+        return new ResponseEntity<>(paidOrder, HttpStatus.OK);
     }
 
     @GetMapping("/vnpay-callback")
@@ -101,7 +122,7 @@ public class PaymentController {
         Mac hmac = Mac.getInstance("HmacSHA512");
 
         SecretKeySpec secretKey = new SecretKeySpec(
-                VNPayConfig.VNPAY_HASH_SECRET.getBytes(StandardCharsets.UTF_8),
+                vnPayConfig.getHashSecret().getBytes(StandardCharsets.UTF_8),
                 "HmacSHA512"
         );
 
@@ -121,7 +142,7 @@ public class PaymentController {
                 secureHash.toLowerCase().getBytes(StandardCharsets.UTF_8)
         );
 
-         if (!validSignature || !VNPayConfig.VNPAY_TMN_CODE.equals(params.get("vnp_TmnCode"))) {
+         if (!validSignature || !vnPayConfig.getTmnCode().equals(params.get("vnp_TmnCode"))) {
             return redirectToResult("failed", null, "Invalid signature");
         }
         if (!"00".equals(params.get("vnp_ResponseCode"))
@@ -143,7 +164,9 @@ public class PaymentController {
     }
 
     private ResponseEntity<Void> redirectToResult(String status, String orderId, String message) {
-        String target = "http://127.0.0.1:5500/src_front/payment-result.html?status="
+        String base = vnPayConfig.getPaymentResultUrl();
+        String sep = base.contains("?") ? "&" : "?";
+        String target = base + sep + "status="
                 + URLEncoder.encode(status, StandardCharsets.UTF_8)
                 + (orderId != null ? "&orderId=" + URLEncoder.encode(orderId, StandardCharsets.UTF_8) : "")
                 + "&message=" + URLEncoder.encode(message, StandardCharsets.UTF_8);

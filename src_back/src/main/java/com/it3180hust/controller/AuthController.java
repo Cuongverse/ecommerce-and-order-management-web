@@ -73,9 +73,10 @@ public class AuthController {
         createdUser.setEmail(email);
         createdUser.setFirstName(firstName);
         createdUser.setLastName(lastName);
+        createdUser.setCreatedAt(java.time.LocalDateTime.now());
 
-        // set role for user
-        createdUser.setRole(user.getRole() != null ? user.getRole() : "ROLE_USER");
+        // Always assign ROLE_USER on public signup to prevent privilege escalation
+        createdUser.setRole("ROLE_USER");
 
         User savedUser = userRepository.save(createdUser);
         cartService.createCart(savedUser);
