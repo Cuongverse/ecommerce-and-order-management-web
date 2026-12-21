@@ -1,6 +1,6 @@
-
 package com.it3180hust.service;
 
+import java.net.URI;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.time.ZoneId;
@@ -31,15 +31,21 @@ public class PaymentServiceImplementation implements PaymentService {
     }
 
     @Override
-    public String createPaymentUrl(Long orderId, String ipAddress) throws Exception {
+    public String createPaymentUrl(Long orderId, String ipAddress, String returnUrl) throws Exception {
 
         Order order = orderService.findOrderById(orderId);
 
-        if (!"PENDING".equalsIgnoreCase(order.getOrderStatus())) {
+        String status = order.getOrderStatus();
+        if (!"PENDING".equalsIgnoreCase(status)
+                && !"PLACED".equalsIgnoreCase(status)
+                && !"CREATED".equalsIgnoreCase(status)) {
             throw new Exception("Order is not pending");
         }
 
-        long amount = (long) order.getTotalDiscountedPrice() * 100;
+        long payableVnd = (order.getTotalDiscountedPrice() != null && order.getTotalDiscountedPrice() > 0)
+                ? order.getTotalDiscountedPrice()
+                : Math.round(order.getTotalPrice());
+        long amount = payableVnd * 100L;
 
         DateTimeFormatter formatter =
                 DateTimeFormatter.ofPattern("yyyyMMddHHmmss");
@@ -53,6 +59,9 @@ public class PaymentServiceImplementation implements PaymentService {
                 ? "127.0.0.1"
                 : ipAddress;
 
+        String effectiveReturnUrl = resolveReturnUrl(returnUrl);
+        String txnRef = order.getId() + "_" + System.currentTimeMillis();
+
         Map<String, String> params = new TreeMap<>();
 
         params.put("vnp_Version", VNPayConfig.VNPAY_VERSION);
@@ -60,11 +69,11 @@ public class PaymentServiceImplementation implements PaymentService {
         params.put("vnp_TmnCode", vnPayConfig.getTmnCode());
         params.put("vnp_Amount", String.valueOf(amount));
         params.put("vnp_CurrCode", VNPayConfig.VNPAY_CURRENCY);
-        params.put("vnp_TxnRef", String.valueOf(order.getId()));
+        params.put("vnp_TxnRef", txnRef);
         params.put("vnp_OrderInfo", "Thanh toan don hang " + order.getId());
         params.put("vnp_OrderType", "other");
         params.put("vnp_Locale", VNPayConfig.VNPAY_LOCALE);
-        params.put("vnp_ReturnUrl", vnPayConfig.getReturnUrl());
+        params.put("vnp_ReturnUrl", effectiveReturnUrl);
         params.put("vnp_IpAddr", normalizedIp);
         params.put("vnp_CreateDate", createDate);
         params.put("vnp_ExpireDate", expireDate);
@@ -110,5 +119,22 @@ public class PaymentServiceImplementation implements PaymentService {
         query.append("&vnp_SecureHash=").append(secureHash);
 
         return vnPayConfig.getVnpayUrl() + "?" + query;
+    }
+
+    private String resolveReturnUrl(String candidate) {
+        if (candidate != null && !candidate.isBlank()) {
+            String trimmed = candidate.trim();
+            try {
+                URI uri = URI.create(trimmed);
+                String scheme = uri.getScheme();
+                if (("http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme))
+                        && uri.getHost() != null) {
+                    return trimmed;
+                }
+            } catch (IllegalArgumentException ignored) {
+                // Fall back to configured return URL
+            }
+        }
+        return vnPayConfig.getReturnUrl();
     }
 }

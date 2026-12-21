@@ -1,8 +1,11 @@
-
 package com.it3180hust.service;
 
 public interface PaymentService {
 
-    String createPaymentUrl(Long orderId, String ipAddress) throws Exception;
+    default String createPaymentUrl(Long orderId, String ipAddress) throws Exception {
+        return createPaymentUrl(orderId, ipAddress, null);
+    }
+
+    String createPaymentUrl(Long orderId, String ipAddress, String returnUrl) throws Exception;
 
 }

@@ -51,7 +51,7 @@ public class AppConfig{
                 .requestMatchers("/api/users/**").authenticated()
                 .requestMatchers(HttpMethod.POST, "/api/ratings/**", "/api/reviews/**").authenticated()
                 // Payment
-                .requestMatchers(HttpMethod.GET, "/api/payment/vnpay-callback", "/api/payment/vnpay-ipn").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/payment/vnpay-callback", "/api/payment/vnpay-ipn", "/api/payment/vnpay-verify").permitAll()
                 .requestMatchers("/api/payment/**").authenticated()
                 // Any other API route requires authentication; non-API permitted
                 .requestMatchers("/api/**").authenticated()
