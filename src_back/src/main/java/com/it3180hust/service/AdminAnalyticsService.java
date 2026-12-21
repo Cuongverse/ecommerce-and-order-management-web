@@ -58,8 +58,11 @@ public class AdminAnalyticsService {
 
         Map<YearMonth, Long> revenueByMonth = new HashMap<>();
         for (MonthlyRevenueProjection row : orderRepository.findDeliveredRevenueByMonth(from, to)) {
+            if (row == null || row.getYear() == null || row.getMonth() == null) {
+                continue;
+            }
             YearMonth month = YearMonth.of(row.getYear(), row.getMonth());
-            revenueByMonth.put(month, row.getRevenue());
+            revenueByMonth.put(month, row.getRevenue() != null ? row.getRevenue() : 0L);
         }
 
         return java.util.stream.IntStream.range(0, REVENUE_MONTH_COUNT)

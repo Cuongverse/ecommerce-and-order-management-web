@@ -32,8 +32,12 @@ public class CustomUserServiceImplementation implements UserDetailsService {
         List<GrantedAuthority> authorities = new ArrayList<>();
 
         // check if user's role is null or not to attach their role to authorities
-        if (user.getRole() != null && !user.getRole().isEmpty()){
-            authorities.add(new SimpleGrantedAuthority(user.getRole()));
+        if (user.getRole() != null && !user.getRole().trim().isEmpty()){
+            String normalizedRole = user.getRole().trim().toUpperCase();
+            if (!normalizedRole.startsWith("ROLE_")) {
+                normalizedRole = "ROLE_" + normalizedRole;
+            }
+            authorities.add(new SimpleGrantedAuthority(normalizedRole));
         }
 
         return new org.springframework.security.core.userdetails.User(user.getEmail(), 

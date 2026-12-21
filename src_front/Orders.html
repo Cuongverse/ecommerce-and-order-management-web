@@ -247,7 +247,12 @@ async function selectOrder(id) {
             payBtn.disabled = true;
             payBtn.textContent = 'Redirecting to VNPay...';
             try {
-                const res = await apiFetch('/api/payment/create-payment-url?orderId=' + encodeURIComponent(o.id));
+                const clientReturnUrl = /^https?:$/i.test(window.location.protocol)
+                    ? new URL('payment-result.html', window.location.href).href
+                    : '';
+                const createUrlPath = '/api/payment/create-payment-url?orderId=' + encodeURIComponent(o.id)
+                    + (clientReturnUrl ? '&returnUrl=' + encodeURIComponent(clientReturnUrl) : '');
+                const res = await apiFetch(createUrlPath);
                 const url = typeof res === 'string'
                     ? res.trim()
                     : String((res && (res.paymentUrl || res.url || res.data)) || '').trim();
@@ -312,6 +317,11 @@ $('#od-list').addEventListener('click', e => {
 
 /* ---------- start: GET /api/orders/user ---------- */
 (async function init() {
+    const incomingParams = new URLSearchParams(window.location.search);
+    if (incomingParams.has('vnp_SecureHash') || incomingParams.has('vnp_ResponseCode')) {
+        window.location.replace('payment-result.html' + window.location.search);
+        return;
+    }
     if (!Auth.isLoggedIn()) {
         showState(`<p>Log in to see your orders.</p>
                    <a class="ct-btn primary" href="Auth.html?next=${encodeURIComponent(location.href)}">Log in</a>`);

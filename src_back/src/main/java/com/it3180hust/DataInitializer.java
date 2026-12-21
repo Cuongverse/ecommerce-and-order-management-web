@@ -55,6 +55,10 @@ public class DataInitializer implements CommandLineRunner {
     @Override
     @Transactional
     public void run(String... args) {
+        // Always ensure default admin & demo customer accounts exist even when products are already seeded
+        createUserIfNotExists("admin@giftcard.com", "Admin", "User", "admin123", "ROLE_ADMIN", "0900000001");
+        createUserIfNotExists("user@giftcard.com", "Khách", "Hàng", "user123", "ROLE_USER", "0912345678");
+
         // Ensure all existing users have carts
         ensureAllUsersHaveCarts();
 
@@ -331,6 +335,10 @@ public class DataInitializer implements CommandLineRunner {
                                        String rawPassword, String role, String mobile) {
         User existingUser = userRepository.findByEmail(email);
         if (existingUser != null) {
+            if ("ROLE_ADMIN".equals(role) && !"ROLE_ADMIN".equals(existingUser.getRole())) {
+                existingUser.setRole("ROLE_ADMIN");
+                existingUser = userRepository.save(existingUser);
+            }
             ensureUserHasCart(existingUser);
             return existingUser;
         }

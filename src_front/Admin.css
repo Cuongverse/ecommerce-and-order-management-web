@@ -273,6 +273,106 @@ dialog.ad-modal::backdrop{ background: rgba(5, 4, 20, 0.75); }
 .ad-stock.low{ background: rgba(255, 193, 7, 0.2); color: #ffc107; }
 .ad-stock.out{ background: rgba(255, 82, 59, 0.25); color: #ff7a6b; }
 
+/* 3-tier inventory pills (Physical / Reserved / Available) */
+.ad-inv-legend{
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 18px;
+    padding: 12px 16px;
+    margin-bottom: 16px;
+    border-radius: 16px;
+    background: #1e1b4b;
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    font-size: 12px;
+    color: #c9c6ee;
+}
+.ad-inv-legend strong{ color: #fff; font-weight: 600; }
+.ad-inv-legend-step{
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.05);
+}
+.ad-inv-legend-step em{ font-style: normal; color: #ffc107; font-weight: 600; }
+
+.ad-inv-group{ display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+.ad-inv-pill{
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 9px;
+    border-radius: 20px;
+    font-size: 11px;
+    font-weight: 500;
+    white-space: nowrap;
+}
+.ad-inv-pill b{ font-weight: 700; }
+.ad-inv-pill.phys{
+    background: rgba(143, 169, 255, 0.16);
+    border: 1px solid rgba(143, 169, 255, 0.35);
+    color: #b8c9ff;
+}
+.ad-inv-pill.phys b{ color: #fff; }
+.ad-inv-pill.res{
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    color: #9c98c7;
+}
+.ad-inv-pill.res b{ color: #c9c6ee; }
+.ad-inv-pill.res.active{
+    background: rgba(255, 193, 7, 0.2);
+    border-color: rgba(255, 193, 7, 0.55);
+    color: #ffd454;
+}
+.ad-inv-pill.res.active b{ color: #ffc107; }
+.ad-inv-pill.avail{
+    background: rgba(45, 212, 167, 0.16);
+    border: 1px solid rgba(45, 212, 167, 0.4);
+    color: #6ee7c7;
+}
+.ad-inv-pill.avail b{ color: #2dd4a7; }
+.ad-inv-pill.avail.low{
+    background: rgba(255, 193, 7, 0.18);
+    border-color: rgba(255, 193, 7, 0.5);
+    color: #ffd454;
+}
+.ad-inv-pill.avail.low b{ color: #ffc107; }
+.ad-inv-pill.avail.out{
+    background: rgba(255, 82, 59, 0.2);
+    border-color: rgba(255, 82, 59, 0.5);
+    color: #ff9a8d;
+}
+.ad-inv-pill.avail.out b{ color: #ff7a6b; }
+
+.ad-order-items{ display: flex; flex-direction: column; gap: 8px; min-width: 260px; }
+.ad-order-item{
+    padding: 8px 10px;
+    border-radius: 12px;
+    background: #1e1b4b;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+}
+.ad-order-item-top{
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+    margin-bottom: 6px;
+    font-size: 13px;
+}
+.ad-order-item-top span{ color: #fff; font-weight: 500; }
+.ad-order-item-top i{ font-style: normal; color: #8f8bb8; font-size: 12px; font-weight: 400; }
+.ad-order-qty{ color: #ffc107 !important; font-weight: 600 !important; white-space: nowrap; }
+
+.ad-btn.paid{
+    background: rgba(45, 212, 167, 0.2);
+    color: #2dd4a7;
+    border: 1px solid rgba(45, 212, 167, 0.45);
+}
+.ad-btn.paid:hover:not(:disabled){ background: #1e9e73; color: #fff; }
+
 .ad-pay{ display: inline-block; margin-top: 4px; padding: 3px 12px; border-radius: 20px; font-size: 12px; font-weight: 600; white-space: nowrap; }
 .ad-pay.vnpay{ background: rgba(59, 108, 255, 0.25); color: #8fa9ff; }
 .ad-pay.cod{ background: rgba(255, 193, 7, 0.2); color: #ffc107; }
