@@ -269,6 +269,10 @@ public class OrderServiceImplementation implements OrderService {
         }
         order.setOrderStatus("DELIVERED");
         order.setDeliveryDate(LocalDateTime.now());
+        if (order.getPaymentDetails() != null
+                && "COD".equalsIgnoreCase(order.getPaymentDetails().getPaymentMethod())) {
+            order.getPaymentDetails().setStatus("COMPLETED");
+        }
         return orderRepository.save(order);
     }
 
@@ -370,7 +374,15 @@ public class OrderServiceImplementation implements OrderService {
     @Override 
     public Order completeVnpayPayment(Long orderId, String transactionNo) throws OrderException {
         Order order = findOrderById(orderId);
-        if (!"PENDING".equalsIgnoreCase(order.getOrderStatus())) {
+        if (order.getPaymentDetails() != null
+                && "VNPAY".equalsIgnoreCase(order.getPaymentDetails().getPaymentMethod())
+                && "COMPLETED".equalsIgnoreCase(order.getPaymentDetails().getStatus())) {
+            return order;
+        }
+        String status = order.getOrderStatus();
+        if (!"PENDING".equalsIgnoreCase(status)
+                && !"PLACED".equalsIgnoreCase(status)
+                && !"CREATED".equalsIgnoreCase(status)) {
             throw new OrderException("Order is not pending.");
         }
         if (order.getPaymentDetails() == null) {

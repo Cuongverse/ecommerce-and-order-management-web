@@ -128,18 +128,80 @@ class PaymentControllerTest {
         assertTrue(callbackRes.getHeaders().getLocation().toString().contains("status=success"));
     }
 
+    @Test
+    void vnpayVerifyConfirmsPendingOrderSupportsTimestampedTxnRefAndIsIdempotent() throws Exception {
+        User owner = createUser("verify-owner@example.com", "ROLE_USER");
+
+        Order order = new Order();
+        order.setUser(owner);
+        order.setOrderStatus("PENDING");
+        order.setTotalPrice(300000);
+        order.setTotalDiscountedPrice(285000);
+        order.setOrderDate(LocalDateTime.now());
+        order.setCreatedAt(LocalDateTime.now());
+        order = orderRepository.saveAndFlush(order);
+
+        String txnRefWithAttempt = order.getId() + "_1734793200123";
+        Map<String, String> signed = signedVnpayParamsWithTxnRef(
+                txnRefWithAttempt, 28500000L, "00", "00", "VNP998877");
+        signed.put("vnp_BankCode", "NCB");
+        // Re-sign including vnp_BankCode, then append a non-vnp query param to ensure verifySignature ignores it
+        signed = resignVnpayFields(signed);
+        signed.put("extraClientParam", "ignored");
+
+        ResponseEntity<Map<String, Object>> res = paymentController.vnpayVerify(signed);
+        assertEquals(HttpStatus.OK, res.getStatusCode());
+        assertNotNull(res.getBody());
+        assertEquals("success", res.getBody().get("status"));
+        assertEquals(true, res.getBody().get("verified"));
+        assertEquals(order.getId(), res.getBody().get("orderId"));
+        assertEquals("CONFIRMED", res.getBody().get("orderStatus"));
+        assertEquals("COMPLETED", res.getBody().get("paymentStatus"));
+        assertEquals(285000L, res.getBody().get("amount"));
+
+        Order reloaded = orderRepository.findById(order.getId()).orElseThrow();
+        assertEquals("CONFIRMED", reloaded.getOrderStatus());
+        assertEquals("COMPLETED", reloaded.getPaymentDetails().getStatus());
+        assertEquals("VNP998877", reloaded.getPaymentDetails().getPaymentId());
+
+        // Refreshing payment-result.html calls vnpayVerify again and stays idempotent
+        ResponseEntity<Map<String, Object>> repeatRes = paymentController.vnpayVerify(signed);
+        assertEquals("success", repeatRes.getBody().get("status"));
+        assertEquals("CONFIRMED", repeatRes.getBody().get("orderStatus"));
+
+        // Tampered hash is rejected
+        Map<String, String> tampered = new TreeMap<>(signed);
+        tampered.put("vnp_SecureHash", "0000deadbeef");
+        ResponseEntity<Map<String, Object>> badRes = paymentController.vnpayVerify(tampered);
+        assertEquals("failed", badRes.getBody().get("status"));
+        assertEquals(false, badRes.getBody().get("verified"));
+    }
+
     private Map<String, String> signedVnpayParams(Long orderId, long amount, String responseCode,
+            String transactionStatus, String transactionNo) throws Exception {
+        return signedVnpayParamsWithTxnRef(String.valueOf(orderId), amount, responseCode, transactionStatus, transactionNo);
+    }
+
+    private Map<String, String> signedVnpayParamsWithTxnRef(String txnRef, long amount, String responseCode,
             String transactionStatus, String transactionNo) throws Exception {
         Map<String, String> params = new TreeMap<>();
         params.put("vnp_TmnCode", vnPayConfig.getTmnCode());
-        params.put("vnp_TxnRef", String.valueOf(orderId));
+        params.put("vnp_TxnRef", txnRef);
         params.put("vnp_Amount", String.valueOf(amount));
         params.put("vnp_ResponseCode", responseCode);
         params.put("vnp_TransactionStatus", transactionStatus);
         params.put("vnp_TransactionNo", transactionNo);
+        return resignVnpayFields(params);
+    }
+
+    private Map<String, String> resignVnpayFields(Map<String, String> rawParams) throws Exception {
+        Map<String, String> params = new TreeMap<>(rawParams);
+        params.remove("vnp_SecureHash");
+        params.remove("vnp_SecureHashType");
 
         StringBuilder hashData = new StringBuilder();
         for (Map.Entry<String, String> entry : params.entrySet()) {
+            if (!entry.getKey().startsWith("vnp_")) continue;
             if (hashData.length() > 0) {
                 hashData.append("&");
             }
