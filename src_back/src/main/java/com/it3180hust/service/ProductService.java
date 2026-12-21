@@ -6,7 +6,9 @@ import org.springframework.data.domain.Page;
 
 import com.it3180hust.exception.ProductException;
 import com.it3180hust.model.Product;
+import com.it3180hust.model.Sku;
 import com.it3180hust.request.CreateProductRequest;
+import com.it3180hust.request.SkuRequest;
 import com.it3180hust.request.UpdateProductRequest;
 
 public interface ProductService {
@@ -26,4 +28,12 @@ public interface ProductService {
     public List<Product> findAllProducts();
 
     public List<Product> findProductByKeyword(String keyword);
+
+    public List<Sku> getProductSkus(Long productId) throws ProductException;
+
+    public Product addSkuToProduct(Long productId, SkuRequest req) throws ProductException;
+
+    public Product updateProductSku(Long productId, Long skuId, SkuRequest req) throws ProductException;
+
+    public Product deleteProductSku(Long productId, Long skuId) throws ProductException;
 }

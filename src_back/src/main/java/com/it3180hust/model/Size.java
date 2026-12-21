@@ -7,9 +7,14 @@ public class Size {
     private String name;
     private int quantity;
 
-    Size(){
+    public Size(){
         name = "noname";
         quantity = 0;
+    }
+
+    public Size(String name, int quantity){
+        this.name = name;
+        this.quantity = quantity;
     }
 
     public String getName(){

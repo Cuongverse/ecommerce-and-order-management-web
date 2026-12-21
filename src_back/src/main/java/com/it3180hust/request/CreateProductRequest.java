@@ -1,7 +1,10 @@
 package com.it3180hust.request;
 
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.PositiveOrZero;
 
@@ -34,6 +37,8 @@ public class CreateProductRequest {
     private double discountedPercent;
     private int quantity;
     private Set<Size> size = new HashSet<>();
+    @Valid
+    private List<SkuRequest> skus = new ArrayList<>();
 
     public CreateProductRequest(){
         
@@ -110,5 +115,11 @@ public class CreateProductRequest {
     }
     public void setThirdLevelCategory(String thirdLevelCategory) {
         this.thirdLevelCategory = thirdLevelCategory;
+    }
+    public List<SkuRequest> getSkus() {
+        return skus;
+    }
+    public void setSkus(List<SkuRequest> skus) {
+        this.skus = skus;
     }
 }

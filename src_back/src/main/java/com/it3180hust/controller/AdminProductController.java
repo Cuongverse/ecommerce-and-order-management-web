@@ -16,7 +16,9 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.it3180hust.exception.ProductException;
 import com.it3180hust.model.Product;
+import com.it3180hust.model.Sku;
 import com.it3180hust.request.CreateProductRequest;
+import com.it3180hust.request.SkuRequest;
 import com.it3180hust.request.UpdateProductRequest;
 import com.it3180hust.response.ApiResponse;
 import com.it3180hust.service.ProductService;
@@ -77,5 +79,40 @@ public class AdminProductController {
         // set status về true nếu tạo thành công
         res.setStatus(true);
         return new ResponseEntity<ApiResponse>(res,HttpStatus.CREATED);
+    }
+
+    @GetMapping("/{productId}/skus")
+    public ResponseEntity<List<Sku>> getProductSkus(@PathVariable Long productId) throws ProductException {
+        List<Sku> skus = productService.getProductSkus(productId);
+        return new ResponseEntity<>(skus, HttpStatus.OK);
+    }
+
+    @PostMapping("/{productId}/skus")
+    public ResponseEntity<Product> addSkuToProduct(@PathVariable Long productId,
+            @Valid @RequestBody SkuRequest req) throws ProductException {
+        Product product = productService.addSkuToProduct(productId, req);
+        return new ResponseEntity<>(product, HttpStatus.CREATED);
+    }
+
+    @PutMapping("/{productId}/skus/{skuId}")
+    public ResponseEntity<Product> updateProductSku(@PathVariable Long productId,
+            @PathVariable Long skuId,
+            @Valid @RequestBody SkuRequest req) throws ProductException {
+        Product product = productService.updateProductSku(productId, skuId, req);
+        return new ResponseEntity<>(product, HttpStatus.OK);
+    }
+
+    @DeleteMapping("/{productId}/skus/{skuId}")
+    public ResponseEntity<?> deleteProductSku(@PathVariable Long productId,
+            @PathVariable Long skuId) throws ProductException {
+        try {
+            Product product = productService.deleteProductSku(productId, skuId);
+            return new ResponseEntity<>(product, HttpStatus.OK);
+        } catch (DataIntegrityViolationException e) {
+            ApiResponse res = new ApiResponse();
+            res.setMessage("Cannot delete this SKU because it is currently linked to an active cart.");
+            res.setStatus(false);
+            return new ResponseEntity<>(res, HttpStatus.CONFLICT);
+        }
     }
 }
