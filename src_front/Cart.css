@@ -232,9 +232,27 @@
 }
 .pr-card.success .pr-icon{ background: rgba(45, 212, 167, 0.2); color: #2dd4a7; }
 .pr-card.failed .pr-icon{ background: rgba(255, 82, 59, 0.2); color: #ff7a6b; }
+.pr-card.loading .pr-icon{ background: rgba(59, 108, 255, 0.2); color: #8fa9ff; }
 .pr-card h1{ color: #fff; font-size: 26px; margin-bottom: 10px; }
 .pr-card p{ color: #c9c6ee; font-size: 15px; line-height: 1.6; }
 .pr-order{ margin-top: 14px; color: #ffc107 !important; font-weight: 600; }
+.pr-meta{
+    margin: 18px auto 0;
+    padding: 14px 18px;
+    border-radius: 16px;
+    background: #1e1b4b;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    text-align: left;
+}
+.pr-meta-row{
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 5px 0;
+    font-size: 13px;
+    color: #8f8bb8;
+}
+.pr-meta-row b{ color: #fff; font-weight: 500; }
 .pr-actions{ display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 30px; }
 .pr-actions .ct-btn{ display: inline-block; width: auto; padding: 12px 30px; text-decoration: none; }
 .pr-actions .ct-btn.ghost{ background: #4c4872; }

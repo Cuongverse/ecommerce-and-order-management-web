@@ -2,6 +2,12 @@
    Homepage interactions and live product catalog.
    Product cards are loaded from GET /api/products.
    ========================================================= */
+(function forwardVnpayCallbackIfPresent() {
+    const qs = new URLSearchParams(window.location.search);
+    if (qs.has('vnp_SecureHash') || qs.has('vnp_ResponseCode')) {
+        window.location.replace('payment-result.html' + window.location.search);
+    }
+})();
 
 /* ---------- hero slider ---------- */
 const slider = document.querySelector('.slider');

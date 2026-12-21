@@ -24,19 +24,44 @@
                     <li><a href="site.html#featured">Gift Cards</a></li>
                     <li><a href="site.html#vouchers">Vouchers</a></li>
                     <li><a href="Orders.html">My Orders</a></li>
+                    <li><a href="Admin.html">Admin</a></li>
                 </ul>
             </nav>
+
+            <div class="nav-actions">
+                <div class="search-box">
+                    <input type="text" placeholder="Search gift cards...">
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                        <circle cx="11" cy="11" r="7"/>
+                        <line x1="16.5" y1="16.5" x2="21" y2="21"/>
+                    </svg>
+                </div>
+                <button class="icon-btn" aria-label="Cart">
+                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="9" cy="20" r="1.5"/>
+                        <circle cx="18" cy="20" r="1.5"/>
+                        <path d="M2 3h3l2.5 12h11l2-8H6"/>
+                    </svg>
+                </button>
+                <button class="avatar-btn" aria-label="Profile">
+                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                        <circle cx="12" cy="8" r="4"/>
+                        <path d="M4 21c0-4 3.5-7 8-7s8 3 8 7"/>
+                    </svg>
+                </button>
+            </div>
         </div>
     </div>
 </div>
 
 <main class="ct-wrap">
-    <div class="pr-card" id="pr-card">
-        <div class="pr-icon" id="pr-icon" aria-hidden="true"></div>
-        <h1 id="pr-title">Checking payment...</h1>
-        <p id="pr-message"></p>
+    <div class="pr-card loading" id="pr-card">
+        <div class="pr-icon" id="pr-icon" aria-hidden="true">&#8987;</div>
+        <h1 id="pr-title">Verifying payment...</h1>
+        <p id="pr-message">Please wait while we confirm your transaction.</p>
         <p class="pr-order" id="pr-order" hidden></p>
-        <div class="pr-actions">
+        <div class="pr-meta" id="pr-meta" hidden></div>
+        <div class="pr-actions" id="pr-actions">
             <a class="ct-btn primary" href="Orders.html">View my orders</a>
             <a class="ct-btn ghost" href="site.html">Back to home</a>
         </div>
@@ -54,39 +79,91 @@
 <script src="config.js"></script>
 <script src="api.js"></script>
 <script>
-// The backend redirects here: payment-result.html?status=success|failed&orderId=...&message=...
+const money = n => new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND', maximumFractionDigits: 0 }).format(n);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => (
+    { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
+));
+
+// Supports BOTH:
+// 1) Direct VNPay gateway return: payment-result.html?vnp_Amount=...&vnp_ResponseCode=00&vnp_SecureHash=...
+// 2) Backend redirect return:     payment-result.html?status=success|failed&orderId=...&message=...
 (async function renderPaymentResult() {
     const params = new URLSearchParams(location.search);
-    let success = (params.get('status') || '').toLowerCase() === 'success';
-    const orderId = params.get('orderId');
-    let message = params.get('message');
+    const hasVnpayParams = params.has('vnp_SecureHash') || params.has('vnp_ResponseCode') || params.has('vnp_TxnRef');
 
-    // Verify real payment status from the backend when logged in
-    if (orderId && /^\d+$/.test(orderId) && typeof Auth !== 'undefined' && Auth.isLoggedIn()) {
+    let success = (params.get('status') || '').toLowerCase() === 'success';
+    let orderId = params.get('orderId');
+    let message = params.get('message');
+    let transactionNo = params.get('txn') || '';
+    let bankCode = params.get('bank') || '';
+    let paidAmount = params.get('amount') ? Number(params.get('amount')) : null;
+    let orderStatus = '';
+
+    if (hasVnpayParams) {
+        try {
+            const verification = await apiFetch('/api/payment/vnpay-verify' + location.search);
+            success = String(verification && verification.status).toLowerCase() === 'success';
+            if (verification && verification.orderId != null) orderId = String(verification.orderId);
+            if (verification && verification.message) message = String(verification.message);
+            if (verification && verification.transactionNo) transactionNo = String(verification.transactionNo);
+            if (verification && verification.bankCode) bankCode = String(verification.bankCode);
+            if (verification && Number(verification.amount) > 0) paidAmount = Number(verification.amount);
+            if (verification && verification.orderStatus) orderStatus = String(verification.orderStatus);
+
+            // Clean raw gateway signature parameters from the address bar while preserving refresh-safe summary
+            if (window.history && typeof window.history.replaceState === 'function') {
+                const clean = new URLSearchParams();
+                clean.set('status', success ? 'success' : 'failed');
+                if (orderId) clean.set('orderId', orderId);
+                if (message) clean.set('message', message);
+                if (transactionNo) clean.set('txn', transactionNo);
+                if (bankCode) clean.set('bank', bankCode);
+                if (paidAmount) clean.set('amount', String(paidAmount));
+                window.history.replaceState(null, '', location.pathname + '?' + clean.toString());
+            }
+        } catch (err) {
+            success = false;
+            const rawRef = params.get('vnp_TxnRef') || '';
+            if (!orderId && rawRef) orderId = rawRef.split('_')[0];
+            message = (err && err.message) || 'Could not verify VNPay callback with the server.';
+        }
+    }
+
+    // Cross-check real order & payment state from backend when logged in
+    if (orderId && /^\d+$/.test(String(orderId)) && typeof Auth !== 'undefined' && Auth.isLoggedIn()) {
         try {
             const order = await apiFetch('/api/orders/' + encodeURIComponent(orderId));
             const pay = (order && (order.paymentDetails || order.paymenDetails)) || {};
             const payStatus = String(pay.status || '').toUpperCase();
-            const orderStatus = String((order && order.orderStatus) || '').toUpperCase();
-            if (payStatus === 'COMPLETED' || orderStatus === 'CONFIRMED' || orderStatus === 'SHIPPED' || orderStatus === 'DELIVERED') {
+            const fetchedStatus = String((order && order.orderStatus) || '').toUpperCase();
+            orderStatus = fetchedStatus || orderStatus;
+            if (!transactionNo && pay.paymentId) transactionNo = String(pay.paymentId);
+            if (!paidAmount && order) {
+                paidAmount = Number(order.totalDiscountedPrice) > 0
+                    ? Number(order.totalDiscountedPrice)
+                    : (Number(order.totalPrice) || null);
+            }
+
+            if (payStatus === 'COMPLETED' || fetchedStatus === 'CONFIRMED' || fetchedStatus === 'SHIPPED' || fetchedStatus === 'DELIVERED') {
                 success = true;
-            } else if (payStatus === 'FAILED' || orderStatus === 'CANCELLED' || payStatus === 'PENDING') {
+            } else if (!hasVnpayParams && (payStatus === 'FAILED' || fetchedStatus === 'CANCELLED' || payStatus === 'PENDING')) {
                 success = false;
                 if (!message && payStatus === 'PENDING') {
                     message = 'This order has not been paid yet. You can complete payment from My Orders.';
                 }
             }
         } catch {
-            // Fall back to query parameters if order verification cannot be reached
+            // Fall back to verified callback response / query parameters
         }
     }
 
-    document.getElementById('pr-card').classList.add(success ? 'success' : 'failed');
+    const card = document.getElementById('pr-card');
+    card.classList.remove('loading', 'success', 'failed');
+    card.classList.add(success ? 'success' : 'failed');
     document.getElementById('pr-icon').textContent = success ? '✓' : '✕';
     document.getElementById('pr-title').textContent = success ? 'Payment successful' : 'Transaction failed';
     document.title = (success ? 'Payment successful' : 'Transaction failed') + ' | GiftCard';
 
-    // textContent only: the message comes from the URL, so never insert it as HTML
     document.getElementById('pr-message').textContent = message
         || (success ? 'Thank you! Your payment has been received and your order is confirmed.'
                     : 'Your payment was not completed. You can try again from My Orders.');
@@ -95,6 +172,29 @@
         const el = document.getElementById('pr-order');
         el.textContent = 'Order #' + orderId;
         el.hidden = false;
+    }
+
+    const metaRows = [];
+    if (orderStatus) metaRows.push(['Order status', orderStatus]);
+    if (Number.isFinite(paidAmount) && paidAmount > 0) metaRows.push(['Amount', money(paidAmount)]);
+    if (bankCode) metaRows.push(['Bank / Channel', bankCode]);
+    if (transactionNo) metaRows.push(['Transaction ID', transactionNo]);
+
+    if (metaRows.length) {
+        const metaEl = document.getElementById('pr-meta');
+        metaEl.innerHTML = metaRows
+            .map(([label, val]) => `<div class="pr-meta-row"><span>${esc(label)}</span><b>${esc(val)}</b></div>`)
+            .join('');
+        metaEl.hidden = false;
+    }
+
+    if (typeof Auth !== 'undefined' && Auth.isAdmin()) {
+        const actionsEl = document.getElementById('pr-actions');
+        const adminBtn = document.createElement('a');
+        adminBtn.className = 'ct-btn ghost';
+        adminBtn.href = 'Admin.html#orders';
+        adminBtn.textContent = 'Manage in Admin';
+        actionsEl.appendChild(adminBtn);
     }
 })();
 </script>

@@ -209,9 +209,14 @@ $('#ct-form').addEventListener('submit', async e => {
             pendingVnpayOrderId = orderId;
         }
 
-        // 2) VNPay: ask the backend for the payment URL of this order
+        // 2) VNPay: ask the backend for the payment URL of this order, passing our live payment-result URL
         if (!orderId) throw new Error('The order was created but the server did not return its id.');
-        const result = await apiFetch('/api/payment/create-payment-url?orderId=' + encodeURIComponent(orderId));
+        const clientReturnUrl = /^https?:$/i.test(window.location.protocol)
+            ? new URL('payment-result.html', window.location.href).href
+            : '';
+        const createUrlPath = '/api/payment/create-payment-url?orderId=' + encodeURIComponent(orderId)
+            + (clientReturnUrl ? '&returnUrl=' + encodeURIComponent(clientReturnUrl) : '');
+        const result = await apiFetch(createUrlPath);
         const paymentUrl = typeof result === 'string'
             ? result.trim()
             : String((result && (result.paymentUrl || result.url || result.data)) || '').trim();

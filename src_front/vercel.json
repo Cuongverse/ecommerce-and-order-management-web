@@ -1,0 +1,18 @@
+{
+  "rewrites": [
+    { "source": "/admin", "destination": "/Admin.html" },
+    { "source": "/admin/", "destination": "/Admin.html" },
+    { "source": "/admin.html", "destination": "/Admin.html" },
+    { "source": "/orders", "destination": "/Orders.html" },
+    { "source": "/orders.html", "destination": "/Orders.html" },
+    { "source": "/cart", "destination": "/Cart.html" },
+    { "source": "/cart.html", "destination": "/Cart.html" },
+    { "source": "/checkout", "destination": "/Checkout.html" },
+    { "source": "/checkout.html", "destination": "/Checkout.html" },
+    { "source": "/auth", "destination": "/Auth.html" },
+    { "source": "/auth.html", "destination": "/Auth.html" },
+    { "source": "/login", "destination": "/Auth.html" },
+    { "source": "/profile", "destination": "/Profile.html" },
+    { "source": "/profile.html", "destination": "/Profile.html" }
+  ]
+}
