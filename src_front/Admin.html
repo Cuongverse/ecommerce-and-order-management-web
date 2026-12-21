@@ -104,12 +104,15 @@
         <!-- ===== products tab ===== -->
         <section class="ct-card ad-panel" id="panel-products" hidden>
             <div class="ad-toolbar">
-                <span class="ad-hint">All products in the store</span>
-                <button type="button" class="ad-btn big" id="ad-new">+ New product</button>
+                <span class="ad-hint">Manage SPUs (products) and add price-based SKUs under each SPU</span>
+                <div class="ad-toolbar-actions">
+                    <button type="button" class="ad-btn big ok" id="ad-new-sku">+ Add SKU by SPU</button>
+                    <button type="button" class="ad-btn big" id="ad-new">+ New SPU</button>
+                </div>
             </div>
             <div class="ad-table-wrap">
                 <table class="ad-table">
-                    <thead><tr><th></th><th>Product</th><th>Category</th><th>Price</th><th>Stock</th><th>Actions</th></tr></thead>
+                    <thead><tr><th></th><th>SPU (Product)</th><th>Category</th><th>Price Tiers (SKUs)</th><th>Price Range</th><th>Total Stock</th><th>Actions</th></tr></thead>
                     <tbody id="ad-products"></tbody>
                 </table>
             </div>
@@ -117,26 +120,101 @@
     </div>
 </main>
 
-<!-- ===== product dialog (create + edit) ===== -->
+<!-- ===== SPU dialog (create + edit) ===== -->
 <dialog class="ad-modal" id="ad-dialog">
-    <h3 id="ad-dialog-title">New product</h3>
+    <div class="ad-modal-head">
+        <h3 id="ad-dialog-title">New SPU (Product)</h3>
+        <button type="button" class="ad-close" id="ad-close-x" aria-label="Close">&times;</button>
+    </div>
     <form class="ct-form" id="ad-form" novalidate>
         <label class="full">Title <input name="title" required></label>
         <label class="full">Description <textarea name="description"></textarea></label>
         <label class="full">Image (file name in product_images/, or a full link) <input name="imageUrl" placeholder="steam.webp" required></label>
         <label>Brand <input name="brand"></label>
-        <label>Price <input name="price" type="number" min="0" step="1" required></label>
+        <label>Base price (VND) <input name="price" type="number" min="0" step="1" required></label>
         <label>Price after discount <input name="discountedPrice" type="number" min="0" step="1"></label>
         <label>Discount % <input name="discountedPercent" type="number" min="0" max="100" step="1"></label>
         <label>Stock quantity <input name="quantity" type="number" min="0" step="1"></label>
         <label data-create-only>Category (top level) <input name="topLevelCategory" placeholder="Gaming"></label>
         <label data-create-only>Category (second level) <input name="secondLevelCategory" placeholder="Steam"></label>
         <label class="full" data-create-only>Category (third level) <input name="thirdLevelCategory" placeholder="Wallet cards"></label>
+
+        <div class="ad-sku-box" data-create-only id="ad-draft-skus-wrap">
+            <div class="ad-sku-box-head">
+                <div>
+                    <strong>Price Tiers / SKUs (optional)</strong>
+                    <div class="ad-hint">Add multiple price-based SKUs now, or leave empty to create one initial SKU from the base price above.</div>
+                </div>
+                <button type="button" class="ad-btn ok" id="ad-add-draft-sku">+ Add price tier</button>
+            </div>
+            <div class="ad-sku-draft-labels" id="ad-draft-labels" hidden>
+                <span>Price (VND)</span><span>Discounted</span><span>Stock</span><span>Tier Name</span><span>SKU Code</span><span></span>
+            </div>
+            <div class="ad-sku-draft-list" id="ad-draft-skus"></div>
+        </div>
+
+        <div class="ad-edit-sku-callout" id="ad-edit-sku-callout" hidden>
+            <span id="ad-edit-sku-summary">Manage price tiers and per-tier stock in SKUs.</span>
+            <button type="button" class="ad-btn ok" id="ad-goto-skus">Manage SKUs &rarr;</button>
+        </div>
     </form>
     <p class="ct-error" id="ad-form-msg" role="alert"></p>
     <div class="ad-actions">
         <button type="button" class="ad-btn" id="ad-cancel">Cancel</button>
         <button type="submit" form="ad-form" class="ad-btn big" id="ad-save">Save</button>
+    </div>
+</dialog>
+
+<!-- ===== SKU dialog (add / edit / delete SKUs by SPU & price) ===== -->
+<dialog class="ad-modal wide" id="ad-sku-dialog">
+    <div class="ad-modal-head">
+        <h3>Manage SKUs by SPU &amp; Price</h3>
+        <button type="button" class="ad-close" id="ad-sku-close-x" aria-label="Close">&times;</button>
+    </div>
+
+    <label class="ad-spu-picker">
+        Select SPU (Product)
+        <select id="ad-sku-spu"></select>
+    </label>
+
+    <div class="ad-spu-banner" id="ad-spu-banner" hidden></div>
+
+    <div class="ad-sku-list-wrap">
+        <div class="ad-table-wrap">
+            <table class="ad-table">
+                <thead>
+                    <tr>
+                        <th>SKU Code</th>
+                        <th>Tier Name</th>
+                        <th>Original Price</th>
+                        <th>Selling Price</th>
+                        <th>Stock</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="ad-sku-tbody"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="ad-sku-form-card" id="ad-sku-form-card">
+        <div class="ad-sku-form-head">
+            <h4 id="ad-sku-form-title">Add new SKU (by price)</h4>
+            <button type="button" class="ad-btn" id="ad-sku-cancel-edit" hidden>Cancel edit</button>
+        </div>
+        <form class="ct-form" id="ad-sku-form" novalidate>
+            <label>Original price (VND) <input name="price" type="number" min="1" step="1" placeholder="300000" required></label>
+            <label>Selling price after discount (VND) <input name="discountedPrice" type="number" min="1" step="1" placeholder="285000"></label>
+            <label>Discount % <input name="discountPercent" type="number" min="0" max="100" step="1" placeholder="5"></label>
+            <label>Stock quantity <input name="quantity" type="number" min="0" step="1" value="50" required></label>
+            <label>Tier / Price label <input name="tierName" placeholder="Auto: e.g. 300.000 VND"></label>
+            <label>SKU code (optional) <input name="skuCode" placeholder="Auto-generated if blank"></label>
+        </form>
+        <p class="ct-error" id="ad-sku-msg" role="alert"></p>
+        <div class="ad-actions">
+            <button type="button" class="ad-btn" id="ad-sku-close">Close</button>
+            <button type="submit" form="ad-sku-form" class="ad-btn big ok" id="ad-sku-save">+ Add SKU</button>
+        </div>
     </div>
 </dialog>
 
@@ -399,11 +477,14 @@ $('#ad-orders').addEventListener('click', async e => {
 });
 
 /* =====================================================
-   PRODUCTS TAB
+   PRODUCTS TAB (SPUs + Price-Based SKUs)
    GET    /api/admin/products/all
    POST   /api/admin/products
    PUT    /api/admin/products/{id}/update
    DELETE /api/admin/products/{id}/delete
+   POST   /api/admin/products/{id}/skus
+   PUT    /api/admin/products/{id}/skus/{skuId}
+   DELETE /api/admin/products/{id}/skus/{skuId}
    ===================================================== */
 async function loadProducts() {
     const res = await apiFetch('/api/admin/products/all');
@@ -422,23 +503,78 @@ function stockBadge(q) {
         : ' <span class="ad-stock low">Low Stock</span>';
 }
 
+function formatVndTier(price) {
+    const n = Number(price);
+    if (!Number.isFinite(n) || n <= 0) return '';
+    return new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 0 }).format(Math.round(n)) + ' VND';
+}
+
+function sortedSkusOf(product) {
+    const skus = Array.isArray(product && product.skus) ? product.skus : [];
+    return [...skus].sort((a, b) => {
+        const pa = Number(a.discountedPrice) > 0 ? Number(a.discountedPrice) : (Number(a.price) || 0);
+        const pb = Number(b.discountedPrice) > 0 ? Number(b.discountedPrice) : (Number(b.price) || 0);
+        return pa - pb || (Number(a.price) || 0) - (Number(b.price) || 0);
+    });
+}
+
+function skuRangeText(product) {
+    const skus = sortedSkusOf(product);
+    if (!skus.length) {
+        const p = Number(product.discountedPrice) > 0 ? Number(product.discountedPrice) : (Number(product.price) || 0);
+        return money(p);
+    }
+    const prices = skus.map(s => Number(s.discountedPrice) > 0 ? Number(s.discountedPrice) : (Number(s.price) || 0));
+    const min = Math.min(...prices);
+    const max = Math.max(...prices);
+    return min === max ? money(min) : `${money(min)} ~ ${money(max)}`;
+}
+
+function upsertProductInList(updatedProduct) {
+    if (!updatedProduct || updatedProduct.id == null) return;
+    const idx = products.findIndex(p => String(p.id) === String(updatedProduct.id));
+    if (idx >= 0) products[idx] = updatedProduct;
+    else products.unshift(updatedProduct);
+    renderProducts();
+}
+
 function renderProducts() {
-    $('#ad-products').innerHTML = products.length ? products.map(p => `
+    $('#ad-products').innerHTML = products.length ? products.map(p => {
+        const skus = sortedSkusOf(p);
+        const skuChipsHtml = skus.length
+            ? `<div class="ad-sku-chips">${skus.map(sku => {
+                const qty = Number(sku.quantity) || 0;
+                const cls = qty <= 0 ? ' out' : qty < LOW_STOCK ? ' low' : '';
+                const sellPrice = Number(sku.discountedPrice) > 0 ? Number(sku.discountedPrice) : (Number(sku.price) || 0);
+                return `<button type="button" class="ad-sku-chip${cls}" data-act="skus" data-id="${p.id}" title="${esc(sku.skuCode || '')} — ${esc(money(sellPrice))} (Stock: ${qty})">
+                    <span>${esc(sku.tierName || formatVndTier(sku.price))}</span>
+                    <b>&times;${qty}</b>
+                </button>`;
+            }).join('')}</div>`
+            : '<span class="ad-hint">No SKUs yet</span>';
+
+        return `
         <tr>
             <td><img class="ad-thumb" src="${esc(imageFor(p.imageUrl, p))}" alt="${esc(p.title || '')}" onerror="this.onerror=null;this.src='product_images/default-card.webp'"></td>
             <td><b>${esc(p.title)}</b><small>${esc(p.brand || '')}</small></td>
             <td>${esc((p.category && p.category.name) || '—')}</td>
-            <td class="ad-price">${money(p.discountedPrice > 0 ? p.discountedPrice : p.price)}</td>
+            <td>${skuChipsHtml}</td>
+            <td class="ad-price">${skuRangeText(p)}</td>
             <td>${p.quantity} ${stockBadge(p.quantity)}</td>
             <td><div class="ad-actions">
-                <button type="button" class="ad-btn ok" data-act="edit" data-id="${p.id}">Edit</button>
+                <button type="button" class="ad-btn ok" data-act="skus" data-id="${p.id}">SKUs (${skus.length})</button>
+                <button type="button" class="ad-btn" data-act="edit" data-id="${p.id}">Edit SPU</button>
                 <button type="button" class="ad-btn danger" data-act="del" data-id="${p.id}">Delete</button>
             </div></td>
-        </tr>`).join('') : `<tr><td colspan="6" class="ad-hint">No products yet.</td></tr>`;
+        </tr>`;
+    }).join('') : `<tr><td colspan="7" class="ad-hint">No products yet.</td></tr>`;
 }
 
+/* ---------- SPU create / edit dialog ---------- */
 const form = $('#ad-form');
 const dialog = $('#ad-dialog');
+const draftSkusContainer = $('#ad-draft-skus');
+const draftLabelsEl = $('#ad-draft-labels');
 
 const priceInput = form.elements.namedItem('price');
 const dpInput = form.elements.namedItem('discountedPrice');
@@ -467,14 +603,49 @@ priceInput.addEventListener('input', () => {
     else if (dpInput.value !== '') syncFromDiscountedPrice();
 });
 
+function updateDraftLabelsVisibility() {
+    draftLabelsEl.hidden = draftSkusContainer.children.length === 0;
+}
+
+function addDraftSkuRow(initial = {}) {
+    const row = document.createElement('div');
+    row.className = 'ad-sku-draft-row';
+    row.innerHTML = `
+        <input type="number" min="1" step="1" data-field="price" placeholder="200000" value="${esc(initial.price ?? '')}">
+        <input type="number" min="1" step="1" data-field="discountedPrice" placeholder="Same as price" value="${esc(initial.discountedPrice ?? '')}">
+        <input type="number" min="0" step="1" data-field="quantity" placeholder="50" value="${esc(initial.quantity ?? 50)}">
+        <input type="text" data-field="tierName" placeholder="Auto: 200.000 VND" value="${esc(initial.tierName ?? '')}">
+        <input type="text" data-field="skuCode" placeholder="Auto code" value="${esc(initial.skuCode ?? '')}">
+        <button type="button" class="ad-sku-remove" title="Remove price tier" aria-label="Remove price tier">&times;</button>
+    `;
+    const rowPrice = row.querySelector('[data-field="price"]');
+    const rowTier = row.querySelector('[data-field="tierName"]');
+    let tierManual = Boolean(initial.tierName);
+    rowTier.addEventListener('input', () => { tierManual = rowTier.value.trim() !== ''; });
+    rowPrice.addEventListener('input', () => {
+        if (!tierManual) rowTier.value = formatVndTier(rowPrice.value);
+    });
+    row.querySelector('.ad-sku-remove').addEventListener('click', () => {
+        row.remove();
+        updateDraftLabelsVisibility();
+    });
+    draftSkusContainer.appendChild(row);
+    updateDraftLabelsVisibility();
+}
+
+$('#ad-add-draft-sku').addEventListener('click', () => addDraftSkuRow());
+
 function openDialog(product) {
     editing = product;
     lastDiscountSource = 'dp';
     form.reset();
+    draftSkusContainer.innerHTML = '';
+    updateDraftLabelsVisibility();
     $('#ad-form-msg').textContent = '';
-    $('#ad-dialog-title').textContent = product ? 'Edit product' : 'New product';
-    form.querySelectorAll('[data-create-only]').forEach(el => el.hidden = !!product);   // categories only when creating
+    $('#ad-dialog-title').textContent = product ? 'Edit SPU (Product)' : 'New SPU (Product)';
+    form.querySelectorAll('[data-create-only]').forEach(el => el.hidden = !!product);
 
+    const callout = $('#ad-edit-sku-callout');
     if (product) {
         form.elements.namedItem('title').value = product.title || '';
         form.elements.namedItem('description').value = product.description || '';
@@ -484,9 +655,23 @@ function openDialog(product) {
         form.elements.namedItem('discountedPrice').value = Number(product.discountedPrice) > 0 ? product.discountedPrice : '';
         form.elements.namedItem('discountedPercent').value = product.discountedPercent ?? '';
         form.elements.namedItem('quantity').value = product.quantity ?? 0;
+
+        const skuCount = Array.isArray(product.skus) ? product.skus.length : 0;
+        $('#ad-edit-sku-summary').textContent = skuCount
+            ? `This SPU currently has ${skuCount} price-based SKU${skuCount === 1 ? '' : 's'}. Manage per-price tiers and stock in SKUs.`
+            : 'This SPU has no SKUs yet. Add price-based SKUs so customers can pick price tiers.';
+        callout.hidden = false;
+    } else {
+        callout.hidden = true;
     }
     dialog.showModal();
 }
+
+$('#ad-goto-skus').addEventListener('click', () => {
+    const target = editing;
+    dialog.close();
+    if (target) openSkuDialog(target.id);
+});
 
 form.addEventListener('submit', async e => {
     e.preventDefault();
@@ -495,16 +680,69 @@ form.addEventListener('submit', async e => {
     msg.textContent = '';
 
     const title = String(f.title || '').trim();
-    // The backend requires imageUrl on create. On edit, keep the saved URL
-    // when the field is left blank so users do not accidentally erase it.
     const imageUrl = String(f.imageUrl || '').trim() || String(editing && editing.imageUrl || '').trim();
-    const price = Number(f.price);
+
+    // Collect draft SKUs (create mode only)
+    const draftSkus = [];
+    if (!editing) {
+        const seenTiers = new Set();
+        for (const row of draftSkusContainer.querySelectorAll('.ad-sku-draft-row')) {
+            const pRaw = row.querySelector('[data-field="price"]').value.trim();
+            const dpRaw = row.querySelector('[data-field="discountedPrice"]').value.trim();
+            const qRaw = row.querySelector('[data-field="quantity"]').value.trim();
+            const tierRaw = row.querySelector('[data-field="tierName"]').value.trim();
+            const codeRaw = row.querySelector('[data-field="skuCode"]').value.trim();
+
+            if (!pRaw && !dpRaw && !tierRaw && !codeRaw) continue;
+            const skuPrice = Number(pRaw);
+            if (!Number.isInteger(skuPrice) || skuPrice <= 0) {
+                msg.textContent = 'Every SKU price tier must have a whole-number price above 0.';
+                return;
+            }
+            const skuDisc = dpRaw === '' ? skuPrice : Number(dpRaw);
+            if (!Number.isInteger(skuDisc) || skuDisc <= 0 || skuDisc > skuPrice) {
+                msg.textContent = 'Each SKU discounted price must be between 1 and its original price.';
+                return;
+            }
+            const skuQty = qRaw === '' ? 0 : Number(qRaw);
+            if (!Number.isInteger(skuQty) || skuQty < 0) {
+                msg.textContent = 'Each SKU stock quantity must be a non-negative whole number.';
+                return;
+            }
+            const resolvedTier = tierRaw || formatVndTier(skuPrice);
+            const tierKey = resolvedTier.toLowerCase();
+            if (seenTiers.has(tierKey)) {
+                msg.textContent = `Duplicate SKU tier "${resolvedTier}" in the price tiers list.`;
+                return;
+            }
+            seenTiers.add(tierKey);
+            draftSkus.push({
+                price: skuPrice,
+                discountedPrice: skuDisc,
+                quantity: skuQty,
+                tierName: resolvedTier,
+                skuCode: codeRaw || null,
+            });
+        }
+    }
+
+    let price = f.price === '' ? NaN : Number(f.price);
+    let discountedPrice = f.discountedPrice === '' ? NaN : Number(f.discountedPrice);
+    let quantity = f.quantity === '' ? 0 : Number(f.quantity);
+
+    if (!editing && draftSkus.length > 0) {
+        const lowest = [...draftSkus].sort((a, b) => a.discountedPrice - b.discountedPrice)[0];
+        if (!Number.isInteger(price) || price <= 0) price = lowest.price;
+        if (!Number.isInteger(discountedPrice) || discountedPrice <= 0) discountedPrice = lowest.discountedPrice;
+        quantity = draftSkus.reduce((sum, s) => sum + s.quantity, 0);
+    }
+
     if (!title || (!imageUrl && !editing) || !Number.isInteger(price) || price <= 0) {
-        msg.textContent = 'A title, an image path or URL, and a whole-number price above 0 are required.';
+        msg.textContent = 'A title, an image path or URL, and a whole-number price above 0 (or at least one SKU price tier) are required.';
         return;
     }
 
-    const discountedPrice = f.discountedPrice === '' ? price : Number(f.discountedPrice);
+    if (Number.isNaN(discountedPrice)) discountedPrice = price;
     if (!Number.isInteger(discountedPrice) || discountedPrice <= 0 || discountedPrice > price) {
         msg.textContent = 'The discounted price must be a whole number greater than 0 and no higher than the original price.';
         return;
@@ -518,7 +756,6 @@ form.addEventListener('submit', async e => {
     }
     const discountedPercent = calculatedPercent;
 
-    const quantity = f.quantity === '' ? 0 : Number(f.quantity);
     if (!Number.isInteger(quantity) || quantity < 0) {
         msg.textContent = 'Stock quantity must be a non-negative whole number.';
         return;
@@ -542,6 +779,7 @@ form.addEventListener('submit', async e => {
                 method: 'PUT',
                 body: common,
             });
+            notify(`Updated SPU "${title}".`, 'ok');
         } else {
             if (!f.topLevelCategory.trim() || !f.secondLevelCategory.trim() || !f.thirdLevelCategory.trim()) {
                 msg.textContent = 'Please fill in all three category levels.';
@@ -552,12 +790,14 @@ form.addEventListener('submit', async e => {
                 method: 'POST',
                 body: {
                     ...common,
-                    size: [],                                   // (sic) the create request calls it "size"
+                    size: [],
+                    skus: draftSkus,
                     topLevelCategory: f.topLevelCategory.trim(),
                     secondLevelCategory: f.secondLevelCategory.trim(),
                     thirdLevelCategory: f.thirdLevelCategory.trim(),
                 },
             });
+            notify(`Created SPU "${title}" with ${draftSkus.length || 1} SKU${draftSkus.length > 1 ? 's' : ''}.`, 'ok');
         }
         dialog.close();
         await loadProducts();
@@ -569,6 +809,251 @@ form.addEventListener('submit', async e => {
 
 $('#ad-new').addEventListener('click', () => openDialog(null));
 $('#ad-cancel').addEventListener('click', () => dialog.close());
+$('#ad-close-x').addEventListener('click', () => dialog.close());
+
+/* ---------- SKU management dialog (add / edit / delete by SPU & price) ---------- */
+const skuDialog = $('#ad-sku-dialog');
+const skuSpuSelect = $('#ad-sku-spu');
+const skuForm = $('#ad-sku-form');
+const skuFormCard = $('#ad-sku-form-card');
+const skuPriceInput = skuForm.elements.namedItem('price');
+const skuDpInput = skuForm.elements.namedItem('discountedPrice');
+const skuPctInput = skuForm.elements.namedItem('discountPercent');
+const skuTierInput = skuForm.elements.namedItem('tierName');
+const skuCodeInput = skuForm.elements.namedItem('skuCode');
+const skuQtyInput = skuForm.elements.namedItem('quantity');
+
+let activeSpuId = null;
+let editingSkuId = null;
+let skuLastDiscountSource = 'dp';
+let skuTierTouched = false;
+
+function syncSkuFromPercent() {
+    const p = Number(skuPriceInput.value);
+    if (!p || p <= 0 || skuPctInput.value === '') return;
+    const pct = Math.min(100, Math.max(0, Number(skuPctInput.value)));
+    skuDpInput.value = Math.round(p * (1 - pct / 100));
+}
+
+function syncSkuFromDiscountedPrice() {
+    const p = Number(skuPriceInput.value);
+    if (!p || p <= 0 || skuDpInput.value === '') { skuPctInput.value = ''; return; }
+    const dp = Number(skuDpInput.value);
+    skuPctInput.value = Math.max(0, Math.min(100, Math.round((1 - dp / p) * 100)));
+}
+
+skuPctInput.addEventListener('input', () => { skuLastDiscountSource = 'pct'; syncSkuFromPercent(); });
+skuDpInput.addEventListener('input', () => { skuLastDiscountSource = 'dp'; syncSkuFromDiscountedPrice(); });
+skuTierInput.addEventListener('input', () => { skuTierTouched = skuTierInput.value.trim() !== ''; });
+skuPriceInput.addEventListener('input', () => {
+    if (!skuTierTouched) {
+        skuTierInput.value = formatVndTier(skuPriceInput.value);
+    }
+    if (skuLastDiscountSource === 'pct' && skuPctInput.value !== '') syncSkuFromPercent();
+    else if (skuDpInput.value !== '') syncSkuFromDiscountedPrice();
+});
+
+function getSelectedSpu() {
+    return products.find(p => String(p.id) === String(activeSpuId)) || null;
+}
+
+function resetSkuForm() {
+    editingSkuId = null;
+    skuLastDiscountSource = 'dp';
+    skuTierTouched = false;
+    skuForm.reset();
+    skuQtyInput.value = 50;
+    $('#ad-sku-msg').textContent = '';
+    $('#ad-sku-form-title').textContent = 'Add new SKU (by price)';
+    $('#ad-sku-save').textContent = '+ Add SKU';
+    $('#ad-sku-cancel-edit').hidden = true;
+    skuFormCard.classList.remove('editing');
+}
+
+function populateSpuDropdown() {
+    const sorted = [...products].sort((a, b) => String(a.title || '').localeCompare(String(b.title || '')));
+    skuSpuSelect.innerHTML = sorted.map(p => {
+        const count = Array.isArray(p.skus) ? p.skus.length : 0;
+        const brandPart = p.brand ? ` — ${p.brand}` : '';
+        return `<option value="${p.id}">${esc(p.title)}${esc(brandPart)} (${count} SKU${count === 1 ? '' : 's'})</option>`;
+    }).join('');
+    if (activeSpuId != null) skuSpuSelect.value = String(activeSpuId);
+}
+
+function renderSelectedSpuSkus() {
+    const spu = getSelectedSpu();
+    const banner = $('#ad-spu-banner');
+    const tbody = $('#ad-sku-tbody');
+
+    if (!spu) {
+        banner.hidden = true;
+        tbody.innerHTML = '<tr><td colspan="6" class="ad-hint">No SPU selected.</td></tr>';
+        return;
+    }
+
+    const skus = sortedSkusOf(spu);
+    banner.hidden = false;
+    banner.innerHTML = `
+        <img class="ad-thumb" src="${esc(imageFor(spu.imageUrl, spu))}" alt="${esc(spu.title || '')}" onerror="this.onerror=null;this.src='product_images/default-card.webp'">
+        <div class="ad-spu-banner-meta">
+            <b>${esc(spu.title)}</b>
+            <small>${esc(spu.brand || 'No brand')} &middot; ${esc((spu.category && spu.category.name) || 'Uncategorized')} &middot; SPU #${spu.id}</small>
+        </div>
+        <div class="ad-spu-banner-stats">
+            <strong>${skuRangeText(spu)}</strong>
+            <span>${skus.length} SKU${skus.length === 1 ? '' : 's'} &middot; Total stock: ${spu.quantity}</span>
+        </div>
+    `;
+
+    tbody.innerHTML = skus.length ? skus.map(sku => {
+        const base = Number(sku.price) || 0;
+        const sell = Number(sku.discountedPrice) > 0 ? Number(sku.discountedPrice) : base;
+        const pct = base > sell ? Math.round((1 - sell / base) * 100) : 0;
+        return `
+        <tr>
+            <td><span class="ad-sku-code">${esc(sku.skuCode || '—')}</span></td>
+            <td><b>${esc(sku.tierName || formatVndTier(base))}</b></td>
+            <td>${money(base)}</td>
+            <td class="ad-price">${money(sell)}${pct > 0 ? `<small>-${pct}%</small>` : ''}</td>
+            <td>${sku.quantity} ${stockBadge(sku.quantity)}</td>
+            <td><div class="ad-actions">
+                <button type="button" class="ad-btn ok" data-sku-act="edit" data-sku-id="${sku.id}">Edit</button>
+                <button type="button" class="ad-btn danger" data-sku-act="del" data-sku-id="${sku.id}">Delete</button>
+            </div></td>
+        </tr>`;
+    }).join('') : '<tr><td colspan="6" class="ad-hint">No price-based SKUs yet for this SPU. Add one below!</td></tr>';
+}
+
+function openSkuDialog(spuId) {
+    if (!products.length) {
+        notify('Create at least one SPU first before adding SKUs.', 'err');
+        return;
+    }
+    activeSpuId = spuId != null ? spuId : products[0].id;
+    populateSpuDropdown();
+    if (!getSelectedSpu()) {
+        activeSpuId = products[0].id;
+        skuSpuSelect.value = String(activeSpuId);
+    }
+    resetSkuForm();
+    renderSelectedSpuSkus();
+    skuDialog.showModal();
+    skuPriceInput.focus();
+}
+
+$('#ad-new-sku').addEventListener('click', () => openSkuDialog(null));
+$('#ad-sku-close').addEventListener('click', () => skuDialog.close());
+$('#ad-sku-close-x').addEventListener('click', () => skuDialog.close());
+$('#ad-sku-cancel-edit').addEventListener('click', () => resetSkuForm());
+
+skuSpuSelect.addEventListener('change', () => {
+    activeSpuId = skuSpuSelect.value;
+    resetSkuForm();
+    renderSelectedSpuSkus();
+});
+
+$('#ad-sku-tbody').addEventListener('click', async e => {
+    const btn = e.target.closest('button[data-sku-act]');
+    if (!btn) return;
+    const spu = getSelectedSpu();
+    if (!spu) return;
+    const sku = (spu.skus || []).find(s => String(s.id) === btn.dataset.skuId);
+    if (!sku) return;
+
+    if (btn.dataset.skuAct === 'edit') {
+        editingSkuId = sku.id;
+        skuLastDiscountSource = 'dp';
+        skuTierTouched = true;
+        skuPriceInput.value = sku.price ?? '';
+        skuDpInput.value = Number(sku.discountedPrice) > 0 ? sku.discountedPrice : (sku.price ?? '');
+        syncSkuFromDiscountedPrice();
+        skuQtyInput.value = sku.quantity ?? 0;
+        skuTierInput.value = sku.tierName || '';
+        skuCodeInput.value = sku.skuCode || '';
+        $('#ad-sku-msg').textContent = '';
+        $('#ad-sku-form-title').textContent = `Edit SKU: ${sku.skuCode || sku.tierName}`;
+        $('#ad-sku-save').textContent = 'Save SKU';
+        $('#ad-sku-cancel-edit').hidden = false;
+        skuFormCard.classList.add('editing');
+        skuPriceInput.focus();
+        return;
+    }
+
+    if (!confirm(`Delete SKU "${sku.tierName}" (${sku.skuCode}) from "${spu.title}"?`)) return;
+    $('#ad-sku-msg').textContent = '';
+    btn.disabled = true;
+    try {
+        const updatedSpu = await apiFetch(`/api/admin/products/${spu.id}/skus/${sku.id}`, { method: 'DELETE' });
+        if (String(editingSkuId) === String(sku.id)) resetSkuForm();
+        upsertProductInList(updatedSpu);
+        populateSpuDropdown();
+        renderSelectedSpuSkus();
+        notify(`Deleted SKU "${sku.tierName}" from "${spu.title}".`, 'ok');
+    } catch (err) {
+        btn.disabled = false;
+        $('#ad-sku-msg').textContent = err.message;
+        notify(err.message || 'Could not delete SKU.', 'err');
+    }
+});
+
+skuForm.addEventListener('submit', async e => {
+    e.preventDefault();
+    const spu = getSelectedSpu();
+    const msg = $('#ad-sku-msg');
+    msg.textContent = '';
+    if (!spu) {
+        msg.textContent = 'Please select an SPU first.';
+        return;
+    }
+
+    const price = Number(skuPriceInput.value);
+    if (!Number.isInteger(price) || price <= 0) {
+        msg.textContent = 'Original price must be a whole number greater than 0.';
+        return;
+    }
+
+    const discountedPrice = skuDpInput.value.trim() === '' ? price : Number(skuDpInput.value);
+    if (!Number.isInteger(discountedPrice) || discountedPrice <= 0 || discountedPrice > price) {
+        msg.textContent = 'Selling price must be a whole number between 1 and the original price.';
+        return;
+    }
+
+    const quantity = skuQtyInput.value.trim() === '' ? 0 : Number(skuQtyInput.value);
+    if (!Number.isInteger(quantity) || quantity < 0) {
+        msg.textContent = 'Stock quantity must be a non-negative whole number.';
+        return;
+    }
+
+    const tierName = skuTierInput.value.trim() || formatVndTier(price);
+    const skuCode = skuCodeInput.value.trim() || null;
+
+    const payload = { price, discountedPrice, quantity, tierName, skuCode };
+    const saveBtn = $('#ad-sku-save');
+    saveBtn.disabled = true;
+    try {
+        const isEdit = editingSkuId != null;
+        const url = isEdit
+            ? `/api/admin/products/${spu.id}/skus/${editingSkuId}`
+            : `/api/admin/products/${spu.id}/skus`;
+        const updatedSpu = await apiFetch(url, {
+            method: isEdit ? 'PUT' : 'POST',
+            body: payload,
+        });
+        upsertProductInList(updatedSpu);
+        populateSpuDropdown();
+        renderSelectedSpuSkus();
+        resetSkuForm();
+        notify(
+            isEdit
+                ? `Updated SKU "${tierName}" for "${spu.title}".`
+                : `Added SKU "${tierName}" (${money(discountedPrice)}) to "${spu.title}".`,
+            'ok'
+        );
+    } catch (err) {
+        msg.textContent = err.message;
+    }
+    saveBtn.disabled = false;
+});
 
 $('#ad-products').addEventListener('click', async e => {
     const btn = e.target.closest('button[data-act]');
@@ -576,6 +1061,7 @@ $('#ad-products').addEventListener('click', async e => {
     const product = products.find(p => String(p.id) === btn.dataset.id);
     if (!product) return;
 
+    if (btn.dataset.act === 'skus') { openSkuDialog(product.id); return; }
     if (btn.dataset.act === 'edit') { openDialog(product); return; }
 
     if (!confirm(`Delete "${product.title}"?`)) return;
