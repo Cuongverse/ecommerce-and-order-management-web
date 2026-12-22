@@ -121,7 +121,7 @@
             </div>
             <div class="ad-table-wrap">
                 <table class="ad-table">
-                    <thead><tr><th></th><th>SPU (Product)</th><th>Category</th><th>Price Tiers (SKUs)</th><th>Price Range</th><th>Inventory (Physical / Reserved / Available)</th><th>Actions</th></tr></thead>
+                    <thead><tr><th></th><th>SPU (Product)</th><th>Category</th><th>Price Tiers (SKUs)</th><th>Price Range</th><th>Total Stock</th><th>Actions</th></tr></thead>
                     <tbody id="ad-products"></tbody>
                 </table>
             </div>
@@ -143,7 +143,7 @@
         <label>Base price (VND) <input name="price" type="number" min="0" step="1" required></label>
         <label>Price after discount <input name="discountedPrice" type="number" min="0" step="1"></label>
         <label>Discount % <input name="discountedPercent" type="number" min="0" max="100" step="1"></label>
-        <label>Available stock quantity <input name="quantity" type="number" min="0" step="1"><small class="ad-hint" id="ad-edit-inv-note" hidden></small></label>
+        <label>Stock quantity <input name="quantity" type="number" min="0" step="1"></label>
         <label data-create-only>Category (top level) <input name="topLevelCategory" placeholder="Gaming"></label>
         <label data-create-only>Category (second level) <input name="secondLevelCategory" placeholder="Steam"></label>
         <label class="full" data-create-only>Category (third level) <input name="thirdLevelCategory" placeholder="Wallet cards"></label>
@@ -689,7 +689,7 @@ function renderProducts() {
             <td>${esc((p.category && p.category.name) || '—')}</td>
             <td>${skuChipsHtml}</td>
             <td class="ad-price">${skuRangeText(p)}</td>
-            <td>${stockPillsHtml(p)}${stockBadge(p.quantity)}</td>
+            <td>${p.quantity} ${stockBadge(p.quantity)}</td>
             <td><div class="ad-actions">
                 <button type="button" class="ad-btn ok" data-act="skus" data-id="${p.id}">SKUs (${skus.length})</button>
                 <button type="button" class="ad-btn" data-act="edit" data-id="${p.id}">Edit SPU</button>
@@ -775,7 +775,6 @@ function openDialog(product) {
     form.querySelectorAll('[data-create-only]').forEach(el => el.hidden = !!product);
 
     const callout = $('#ad-edit-sku-callout');
-    const invNote = $('#ad-edit-inv-note');
     if (product) {
         form.elements.namedItem('title').value = product.title || '';
         form.elements.namedItem('description').value = product.description || '';
@@ -786,17 +785,12 @@ function openDialog(product) {
         form.elements.namedItem('discountedPercent').value = product.discountedPercent ?? '';
         form.elements.namedItem('quantity').value = product.quantity ?? 0;
 
-        const inv = stockTriplet(product);
-        invNote.textContent = `Physical: ${inv.physical} · Reserved: ${inv.reserved} · Available: ${inv.available}`;
-        invNote.hidden = false;
-
         const skuCount = Array.isArray(product.skus) ? product.skus.length : 0;
         $('#ad-edit-sku-summary').textContent = skuCount
             ? `This SPU currently has ${skuCount} price-based SKU${skuCount === 1 ? '' : 's'}. Manage per-price tiers and stock in SKUs.`
             : 'This SPU has no SKUs yet. Add price-based SKUs so customers can pick price tiers.';
         callout.hidden = false;
     } else {
-        invNote.hidden = true;
         callout.hidden = true;
     }
     dialog.showModal();
@@ -1027,18 +1021,16 @@ function renderSelectedSpuSkus() {
     }
 
     const skus = sortedSkusOf(spu);
-    const inv = stockTriplet(spu);
     banner.hidden = false;
     banner.innerHTML = `
         <img class="ad-thumb" src="${esc(imageFor(spu.imageUrl, spu))}" alt="${esc(spu.title || '')}" onerror="this.onerror=null;this.src='product_images/default-card.webp'">
         <div class="ad-spu-banner-meta">
             <b>${esc(spu.title)}</b>
             <small>${esc(spu.brand || 'No brand')} &middot; ${esc((spu.category && spu.category.name) || 'Uncategorized')} &middot; SPU #${spu.id}</small>
-            <div style="margin-top:6px;">${stockPillsHtml(spu)}</div>
         </div>
         <div class="ad-spu-banner-stats">
             <strong>${skuRangeText(spu)}</strong>
-            <span>${skus.length} SKU${skus.length === 1 ? '' : 's'} &middot; Avail: ${inv.available}</span>
+            <span>${skus.length} SKU${skus.length === 1 ? '' : 's'} &middot; Total stock: ${spu.quantity}</span>
         </div>
     `;
 
